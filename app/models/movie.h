@@ -1,5 +1,5 @@
-#ifndef MOVIE_HPP
-#define MOVIE_HPP
+#ifndef MOVIE_H
+#define MOVIE_H
 
 #include <string>
 #include <vector>
@@ -10,12 +10,11 @@ struct Movie {
     string id;
     string title;
     vector<string> genres;
-    
     double popularity;
     bool hasPopularity;
-
-    string release_date;
+    string releaseDate;
     bool hasReleaseDate;
+    string posterPath;
 };
 
 #endif

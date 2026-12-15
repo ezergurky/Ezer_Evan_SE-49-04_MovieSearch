@@ -24,8 +24,7 @@ int binarySearch(
     int& comparisons,
     int left = 0,
     int right = -1,
-    bool alreadySorted = false
-) {
+    bool alreadySorted = false) {
     if (!alreadySorted) {
         selectionSort(movies);
         right = static_cast<int>(movies.size()) - 1;

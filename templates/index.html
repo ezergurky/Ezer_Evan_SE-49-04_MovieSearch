@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#10131b">
+    <title>CineFind — Movie Search Lab</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-shell">
+        <header class="topbar">
+            <a class="brand" href="#home" aria-label="CineFind home">
+                <span class="brand-mark">C</span>
+                <span>Cine<span>Find</span></span>
+                <span class="brand-tag">LAB</span>
+            </a>
+
+            <nav class="main-nav" aria-label="Navigasi utama">
+                <a class="nav-link active" href="#search">Movie Search</a>
+                <a class="nav-link" href="#benchmark">Benchmark</a>
+                <a class="nav-link" href="#about">About</a>
+            </nav>
+
+            <div class="topbar-meta">
+                <span class="status-dot"></span>
+                <span>Algorithm Lab</span>
+            </div>
+        </header>
+
+        <main id="home">
+            <section class="intro" id="search">
+                <div class="eyebrow"><span class="eyebrow-line"></span> MOVIE SEARCH & ALGORITHM ANALYSIS</div>
+                <h1>Find a movie.<br><span>Understand the search.</span></h1>
+                <p class="intro-copy">Cari film dari katalog The Movies Dataset dan amati bagaimana dua algoritma menemukan judul yang kamu cari.</p>
+            </section>
+
+            <section class="search-card panel" aria-labelledby="search-heading">
+                <div class="section-heading">
+                    <div>
+                        <div class="section-kicker">01 / SEARCH</div>
+                        <h2 id="search-heading">Movie Search</h2>
+                    </div>
+                    <span class="soft-label"><span class="tiny-dot"></span> Search workspace</span>
+                </div>
+
+                <form id="search-form" class="search-form">
+                    <label for="movie-title">Movie title</label>
+                    <div class="search-input-wrap">
+                        <svg class="search-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                        <input id="movie-title" name="title" type="text" placeholder="Contoh: The Dark Knight" autocomplete="off">
+                        <kbd>ENTER</kbd>
+                    </div>
+
+                    <div class="search-controls">
+                        <div class="algorithm-control">
+                            <label for="algorithm">Search algorithm</label>
+                            <div class="select-wrap">
+                                <select id="algorithm" name="algorithm">
+                                    <option value="linear">Linear Search</option>
+                                    <option value="binary">Binary Search</option>
+                                </select>
+                                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </div>
+                        </div>
+                        <button class="primary-button" type="submit">
+                            Search movie
+                            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </button>
+                    </div>
+                    <p class="form-note" id="form-note">Pilih algoritma, masukkan judul film, lalu jalankan pencarian.</p>
+                </form>
+            </section>
+
+            <section class="result-section" aria-labelledby="result-heading">
+                <div class="section-heading result-heading-row">
+                    <div>
+                        <div class="section-kicker">02 / OUTPUT</div>
+                        <h2 id="result-heading">Search result</h2>
+                    </div>
+                    <span class="soft-label">Waiting for search</span>
+                </div>
+
+                <div class="result-grid">
+                    <article class="result-card panel">
+                        <div class="result-empty" id="result-empty">
+                            <div class="empty-icon"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="5.5" y="4.5" width="21" height="23" rx="3" stroke="currentColor" stroke-width="1.5"/><path d="M11 4.8v22M21 4.8v22M6 11h5m-5 10h5m10-10h5m-5 10h5" stroke="currentColor" stroke-width="1.4"/></svg></div>
+                            <h3>No search yet</h3>
+                            <p>Hasil film akan ditampilkan di sini setelah fitur pencarian dihubungkan.</p>
+                        </div>
+                        <div class="result-content hidden" id="result-content">
+                            <div class="movie-placeholder"><span>PREVIEW</span></div>
+                            <div class="movie-details">
+                                <div class="movie-overline">MOVIE TITLE</div>
+                                <h3 id="preview-title">—</h3>
+                                <div class="movie-tags"><span id="preview-genre">Genre belum tersedia</span><span id="preview-year">Year —</span></div>
+                                <p class="preview-note">Ini hanya pratinjau interaksi UI. Data film akan berasal dari dataset saat backend diimplementasikan.</p>
+                            </div>
+                        </div>
+                    </article>
+
+                    <aside class="metrics-card panel">
+                        <div class="metrics-title">Execution summary</div>
+                        <div class="metric-row">
+                            <div class="metric-icon purple">⌁</div>
+                            <div class="metric-copy"><span>Algorithm</span><strong id="metric-algorithm">—</strong></div>
+                        </div>
+                        <div class="metric-row">
+                            <div class="metric-icon blue">#</div>
+                            <div class="metric-copy"><span>Comparisons</span><strong id="metric-comparisons">—</strong></div>
+                        </div>
+                        <div class="metric-row">
+                            <div class="metric-icon green">◷</div>
+                            <div class="metric-copy"><span>Execution time</span><strong id="metric-time">—</strong></div>
+                        </div>
+                        <div class="metrics-footnote"><span class="info-icon">i</span> Metrik akan diisi dari hasil eksekusi algoritma sebenarnya.</div>
+                    </aside>
+                </div>
+            </section>
+
+            <section class="benchmark-section" id="benchmark" aria-labelledby="benchmark-heading">
+                <div class="section-heading">
+                    <div>
+                        <div class="section-kicker">03 / PERFORMANCE</div>
+                        <h2 id="benchmark-heading">Benchmark overview</h2>
+                        <p class="section-description">Bandingkan performa algoritma pada beberapa ukuran data dan skenario pengujian.</p>
+                    </div>
+                    <span class="soft-label">Test configuration</span>
+                </div>
+
+                <div class="benchmark-controls panel">
+                    <div class="benchmark-field">
+                        <label for="scenario">Test scenario</label>
+                        <div class="select-wrap">
+                            <select id="scenario">
+                                <option>Best case</option>
+                                <option selected>Average case</option>
+                                <option>Worst case</option>
+                            </select>
+                            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </div>
+                    </div>
+                    <div class="benchmark-field">
+                        <label>Input size (n)</label>
+                        <div class="size-chips" aria-label="Ukuran input">
+                            <button type="button" class="size-chip active">100</button>
+                            <button type="button" class="size-chip">200</button>
+                            <button type="button" class="size-chip">400</button>
+                            <button type="button" class="size-chip">600</button>
+                            <button type="button" class="size-chip">800</button>
+                            <button type="button" class="size-chip">1,000</button>
+                        </div>
+                    </div>
+                    <button type="button" class="secondary-button" id="benchmark-button">Run benchmark <span>→</span></button>
+                </div>
+
+                <div class="benchmark-grid">
+                    <article class="chart-card panel">
+                        <div class="chart-header">
+                            <div><h3>Execution time comparison</h3><p>Running time berdasarkan ukuran input</p></div>
+                            <div class="legend"><span><i class="legend-dot linear-dot"></i>Linear</span><span><i class="legend-dot binary-dot"></i>Binary</span></div>
+                        </div>
+                        <div class="chart-placeholder">
+                            <div class="chart-y-label">TIME (MS)</div>
+                            <div class="chart-plot">
+                                <div class="chart-gridline line-one"><span>—</span></div>
+                                <div class="chart-gridline line-two"><span>—</span></div>
+                                <div class="chart-gridline line-three"><span>—</span></div>
+                                <div class="chart-gridline line-four"><span>—</span></div>
+                                <div class="chart-empty-message"><span class="chart-empty-icon">⌁</span><strong>No benchmark data</strong><small>Jalankan pengujian untuk menampilkan grafik.</small></div>
+                                <div class="chart-x-labels"><span>100</span><span>200</span><span>400</span><span>600</span><span>800</span><span>1,000</span></div>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="complexity-card panel">
+                        <h3>Algorithm complexity</h3>
+                        <p class="card-subtitle">Theoretical time complexity</p>
+                        <div class="complexity-item">
+                            <div class="complexity-name"><span class="complexity-bullet linear-bg"></span><span>Linear Search</span></div>
+                            <strong>O(n)</strong>
+                            <small>Iterative</small>
+                        </div>
+                        <div class="complexity-item">
+                            <div class="complexity-name"><span class="complexity-bullet binary-bg"></span><span>Binary Search</span></div>
+                            <strong>O(log n)</strong>
+                            <small>Recursive</small>
+                        </div>
+                        <div class="complexity-note"><span>i</span><p>Binary Search membutuhkan data yang sudah diurutkan berdasarkan title.</p></div>
+                    </article>
+                </div>
+
+                <article class="table-card panel">
+                    <div class="table-header"><div><h3>Benchmark results</h3><p>Ringkasan hasil untuk setiap ukuran input</p></div><span class="soft-label">Not run yet</span></div>
+                    <div class="table-scroll">
+                        <table>
+                            <thead><tr><th>Input size (n)</th><th>Scenario</th><th>Linear Search (ms)</th><th>Binary Search (ms)</th><th>Status</th></tr></thead>
+                            <tbody>
+                                <tr><td>100</td><td>—</td><td>—</td><td>—</td><td><span class="pending-status">Pending</span></td></tr>
+                                <tr><td>200</td><td>—</td><td>—</td><td>—</td><td><span class="pending-status">Pending</span></td></tr>
+                                <tr><td>400</td><td>—</td><td>—</td><td>—</td><td><span class="pending-status">Pending</span></td></tr>
+                                <tr><td>600</td><td>—</td><td>—</td><td>—</td><td><span class="pending-status">Pending</span></td></tr>
+                                <tr><td>800</td><td>—</td><td>—</td><td>—</td><td><span class="pending-status">Pending</span></td></tr>
+                                <tr><td>1,000</td><td>—</td><td>—</td><td>—</td><td><span class="pending-status">Pending</span></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </article>
+            </section>
+
+            <section class="about-section" id="about">
+                <div class="about-copy">
+                    <div class="section-kicker">04 / ABOUT THE PROJECT</div>
+                    <h2>One dataset.<br><span>Two search strategies.</span></h2>
+                    <p>CineFind merupakan aplikasi sederhana untuk mempelajari dan membandingkan Linear Search dan Binary Search dalam pencarian judul film.</p>
+                </div>
+                <div class="about-facts panel">
+                    <div><span>Dataset</span><strong>The Movies Dataset</strong></div>
+                    <div><span>Search key</span><strong>Movie title</strong></div>
+                    <div><span>Algorithms</span><strong>Linear & Binary Search</strong></div>
+                    <div><span>Architecture</span><strong>Strategy Pattern</strong></div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="footer">
+            <a class="brand footer-brand" href="#home"><span class="brand-mark">C</span><span>Cine<span>Find</span></span></a>
+            <p>Algorithm Analysis Project · The Movies Dataset</p>
+            <a href="#home" class="back-top">Back to top ↑</a>
+        </footer>
+    </div>
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>

@@ -1,128 +1,191 @@
 
 #include <iostream>
-#include <iomanip>
 #include <vector>
 #include <string>
+#include <sstream>
+#include <iomanip>
+#include <chrono>
 
-#include "models/movie.hpp"
-#include "data/movie_loader.hpp"
+#include "data/csv_loader.h"
+#include "algorithms/linear_search.h"
 
+using namespace std;
 
-int main() {
+// Mengamankan karakter agar string bisa dimasukkan ke JSON.
+string jsonEscape(const string& value) {
 
-    std::vector<Movie> movies;
+    ostringstream result;
 
-    DatasetSummary summary;
+    for (size_t i = 0; i < value.length(); i++) {
 
-    std::string errorMessage;
+        unsigned char c = static_cast<unsigned char>(value[i]);
 
-    // Membaca dataset
-    bool success = loadMovies(
-        "data/movies_metadata.csv",
-        movies,
-        summary,
-        errorMessage
-    );
+        switch (c) {
+            case '"':
+                result << "\\\"";
+                break;
 
-    // Memeriksa keberhasilan
-    if (!success) {
+            case '\\':
+                result << "\\\\";
+                break;
 
-        std::cerr << "Gagal memuat dataset!\n";
-        std::cerr << errorMessage << '\n';
+            case '\n':
+                result << "\\n";
+                break;
 
+            case '\r':
+                result << "\\r";
+                break;
+
+            case '\t':
+                result << "\\t";
+                break;
+
+            default:
+                if (c < 32) {
+                    result << "\\u"
+                           << hex << setw(4) << setfill('0')
+                           << static_cast<int>(c)
+                           << dec;
+                } else {
+                    result << c;
+                }
+        }
+    }
+
+    return result.str();
+}
+
+// Mengirim pesan error dalam format JSON.
+void printError(const string& message) {
+
+    cout << "{\"success\":false,"
+         << "\"message\":\"" << jsonEscape(message) << "\"}"
+         << endl;
+}
+
+int main(int argc, char* argv[]) {
+
+    // Memastikan argumen pencarian tersedia.
+    if (argc < 3) {
+        printError("Judul film dan algoritma harus diisi.");
         return 1;
     }
 
-    // Menampilkan ringkasan
-    std::cout << "====================================\n";
-    std::cout << "       CINEFIND DATASET LOADER       \n";
-    std::cout << "====================================\n\n";
+    string target = argv[1];
+    string algorithm = argv[2];
 
-    std::cout << "Total data awal      : "
-              << summary.totalRows << '\n';
+    // Membaca dataset.
+    vector<Movie> movies;
 
-    std::cout << "Data valid           : "
-              << summary.validRows << '\n';
-
-    std::cout << "Data dihapus         : "
-              << summary.removedRows << '\n';
-
-    std::cout << "Baris tidak valid    : "
-              << summary.malformedRows << '\n';
-
-    std::cout << "Genre kosong         : "
-              << summary.missingGenres << '\n';
-
-    std::cout << "Popularity kosong    : "
-              << summary.missingPopularity << '\n';
-
-    std::cout << "Release date kosong  : "
-              << summary.missingReleaseDate << '\n';
-
-
-    // Menampilkan lima film pertama
-    std::cout << "\n=== FIRST FIVE MOVIES ===\n";
-
-    std::size_t limit = std::min(
-        static_cast<std::size_t>(5),
-        movies.size()
-    );
-
-    for (std::size_t i = 0; i < limit; i++) {
-
-        const Movie& movie = movies[i];
-
-        std::cout << "\nMovie " << i + 1 << '\n';
-
-        std::cout << "ID         : "
-                  << movie.id << '\n';
-
-        std::cout << "Title      : "
-                  << movie.title << '\n';
-
-        std::cout << "Genres     : ";
-
-        for (std::size_t j = 0; j < movie.genres.size(); j++) {
-
-            std::cout << movie.genres[j];
-
-            if (j + 1 < movie.genres.size()) {
-                std::cout << ", ";
-            }
-        }
-
-        std::cout << '\n';
-
-        std::cout << "Popularity : ";
-
-        if (movie.hasPopularity) {
-
-            std::cout << std::fixed
-                      << std::setprecision(6)
-                      << movie.popularity;
-
-        } else {
-
-            std::cout << "Not Available";
-        }
-
-        std::cout << '\n';
-
-        std::cout << "Release    : ";
-
-        if (movie.hasReleaseDate) {
-
-            std::cout << movie.release_date;
-
-        } else {
-
-            std::cout << "Not Available";
-        }
-
-        std::cout << '\n';
+    if (!loadMovies("data/movies_metadata.csv", movies)) {
+        printError("Gagal membaca dataset film.");
+        return 1;
     }
 
-    std::cout << "\nDataset successfully loaded!\n";
+    SearchResult result;
+
+    string algorithmName;
+
+    // Menentukan algoritma yang digunakan.
+    if (algorithm == "linear") {
+
+        LinearSearch linearSearch;
+
+        // Menghitung waktu eksekusi algoritma saja.
+        chrono::high_resolution_clock::time_point start =
+            chrono::high_resolution_clock::now();
+
+        result = linearSearch.search(movies, target);
+
+        chrono::high_resolution_clock::time_point finish =
+            chrono::high_resolution_clock::now();
+
+        double executionTime =
+            chrono::duration<double, milli>(finish - start).count();
+
+        algorithmName = "Linear Search";
+
+        // Mengirim hasil pencarian dalam JSON.
+        cout << fixed << setprecision(6);
+
+        cout << "{";
+        cout << "\"success\":true,";
+        cout << "\"movie\":";
+
+        if (result.movie != nullptr) {
+
+            const Movie& movie = *result.movie;
+
+            cout << "{";
+
+            cout << "\"id\":\""
+                 << jsonEscape(movie.id) << "\",";
+
+            cout << "\"title\":\""
+                 << jsonEscape(movie.title) << "\",";
+
+            cout << "\"genres\":[";
+
+            for (size_t i = 0; i < movie.genres.size(); i++) {
+
+                cout << "\""
+                     << jsonEscape(movie.genres[i])
+                     << "\"";
+
+                if (i < movie.genres.size() - 1) {
+                    cout << ",";
+                }
+            }
+
+            cout << "],";
+
+            cout << "\"popularity\":";
+
+            if (movie.hasPopularity) {
+                cout << movie.popularity;
+            } else {
+                cout << "null";
+            }
+
+            cout << ",";
+
+            cout << "\"release_date\":";
+
+            if (movie.hasReleaseDate) {
+                cout << "\"" << jsonEscape(movie.releaseDate) << "\"";
+            } else {
+                cout << "null";
+            }
+
+            cout << ",";
+
+            cout << "\"poster_path\":\""
+                 << jsonEscape(movie.posterPath) << "\"";
+
+            cout << "}";
+
+        } else {
+            cout << "null";
+        }
+
+        cout << ",";
+
+        cout << "\"metrics\":{";
+
+        cout << "\"algorithm\":\"" << algorithmName << "\",";
+        cout << "\"comparisons\":" << result.comparisons << ",";
+        cout << "\"execution_time_ms\":" << executionTime;
+
+        cout << "}";
+
+        cout << "}" << endl;
+
+    } else {
+
+        printError("Binary Search belum diimplementasikan.");
+        return 0;
+    }
 
     return 0;
 }

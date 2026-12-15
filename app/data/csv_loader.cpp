@@ -83,7 +83,7 @@ bool loadMovies(
     ifstream file(filename.c_str());
 
     if (!file.is_open()) {
-        cout << "Gagal membuka file: " << filename << endl;
+        cerr << "Gagal membuka file: " << filename << endl;
         return false;
     }
 
@@ -108,7 +108,7 @@ bool loadMovies(
         columnIndex.find("popularity") == columnIndex.end() ||
         columnIndex.find("release_date") == columnIndex.end()) {
 
-        cout << "Kolom dataset tidak lengkap." << endl;
+        cerr << "Kolom dataset tidak lengkap." << endl;
         file.close();
         return false;
     }

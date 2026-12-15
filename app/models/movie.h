@@ -14,6 +14,7 @@ struct Movie {
     bool hasPopularity;
     string releaseDate;
     bool hasReleaseDate;
+    string posterPath;
 };
 
 #endif

@@ -6,7 +6,6 @@
 
 using namespace std;
 
-// Mengubah judul menjadi huruf kecil
 string normalizeTitle(const string& title) {
     string result = title;
 
@@ -17,7 +16,6 @@ string normalizeTitle(const string& title) {
     return result;
 }
 
-// Algoritma Linear Search
 SearchResult LinearSearch::search(
     const vector<Movie>& movies,
     const string& target

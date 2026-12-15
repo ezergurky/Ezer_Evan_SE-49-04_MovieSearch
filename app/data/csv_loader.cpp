@@ -118,6 +118,13 @@ bool loadMovies(
     int genresIndex = columnIndex["genres"];
     int popularityIndex = columnIndex["popularity"];
     int releaseIndex = columnIndex["release_date"];
+    int posterIndex = -1;
+
+    map<string, int>::const_iterator posterColumn = columnIndex.find("poster_path");
+
+    if (posterColumn != columnIndex.end()) {
+        posterIndex = posterColumn->second;
+    }
 
     while (getline(file, line)) {
         vector<string> columns = splitCSV(line);
@@ -141,6 +148,11 @@ bool loadMovies(
 
         movie.popularity = 0;
         movie.hasPopularity = false;
+        movie.posterPath = "";
+
+        if (posterIndex >= 0 && static_cast<size_t>(posterIndex) < columns.size()) {
+            movie.posterPath = columns[posterIndex];
+        }
 
         if (!columns[popularityIndex].empty()) {
             try {

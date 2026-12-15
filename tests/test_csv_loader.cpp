@@ -60,6 +60,14 @@ int main() {
         } else {
             cout << "Not Available" << endl;
         }
+
+        cout << "Poster Path: ";
+
+        if (!movies[i].posterPath.empty()) {
+            cout << movies[i].posterPath << endl;
+        } else {
+            cout << "Not Available" << endl;
+        }
     }
 
     return 0;

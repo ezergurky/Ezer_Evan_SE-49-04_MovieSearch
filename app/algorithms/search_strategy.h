@@ -1,11 +1,13 @@
-#ifndef SEARCH_STRATEGY_H
+﻿#ifndef SEARCH_STRATEGY_H
 #define SEARCH_STRATEGY_H
 
-#include <vector>
-#include <string>
 #include <cstddef>
+#include <string>
+#include <vector>
 
-#include "models/movie.h"
+#include "../models/movie.h"
+
+using namespace std;
 
 struct SearchResult {
     const Movie* movie;
@@ -15,7 +17,7 @@ struct SearchResult {
 class SearchStrategy {
 public:
     virtual SearchResult search(
-        const vector<Movie>& movies,
+        vector<Movie>& movies,
         const string& target
     ) const = 0;
 

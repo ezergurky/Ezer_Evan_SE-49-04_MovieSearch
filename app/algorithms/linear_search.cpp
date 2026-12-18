@@ -1,41 +1,41 @@
-
-#include "linear_search.h"
+﻿#include "linear_search.h"
 
 #include <cctype>
-#include <string>
 
 using namespace std;
 
-string normalizeTitle(const string& title) {
+namespace {
+
+string normalizeLinearTitle(const string& title) {
     string result = title;
 
     for (size_t i = 0; i < result.length(); i++) {
-        result[i] = tolower(static_cast<unsigned char>(result[i]));
+        result[i] = static_cast<char>(tolower(static_cast<unsigned char>(result[i])));
     }
 
     return result;
 }
 
+}
+
 SearchResult LinearSearch::search(
-    const vector<Movie>& movies,
+    vector<Movie>& movies,
     const string& target
 ) const {
-
     SearchResult result;
     result.movie = nullptr;
     result.comparisons = 0;
 
-    string normalizedTarget = normalizeTitle(target);
+    string normalizedTarget = normalizeLinearTitle(target);
 
     if (normalizedTarget.empty()) {
         return result;
     }
 
     for (size_t i = 0; i < movies.size(); i++) {
-
         result.comparisons++;
 
-        string currentTitle = normalizeTitle(movies[i].title);
+        string currentTitle = normalizeLinearTitle(movies[i].title);
 
         if (currentTitle == normalizedTarget) {
             result.movie = &movies[i];

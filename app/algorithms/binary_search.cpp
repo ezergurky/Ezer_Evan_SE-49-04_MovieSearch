@@ -1,66 +1,66 @@
-﻿#include <cctype>
-#include <string>
-#include <vector>
+﻿#include "binary_search.h"
 
-#include "../models/movie.h"
+#include <cctype>
+#include <functional>
+#include <string>
+
+#include "merge_sort.h"
 
 using namespace std;
-
-void selectionSort(vector<Movie>& movies);
 
 string normalizeTitle(const string& title) {
     string normalizedTitle;
 
     for (char character : title) {
-        normalizedTitle += static_cast<char>(tolower(static_cast<unsigned char>(character)));
+        normalizedTitle += static_cast<char>(
+            tolower(static_cast<unsigned char>(character))
+        );
     }
 
     return normalizedTitle;
 }
 
-int binarySearch(
+SearchResult BinarySearch::search(
     vector<Movie>& movies,
-    const string& title,
-    int& comparisons,
-    int left = 0,
-    int right = -1,
-    bool alreadySorted = false) {
-    if (!alreadySorted) {
-        selectionSort(movies);
-        right = static_cast<int>(movies.size()) - 1;
+    const string& target
+) const {
+    SearchResult result;
+    result.movie = nullptr;
+    result.comparisons = 0;
+
+    if (target.empty() || movies.empty()) {
+        return result;
     }
 
-    if (left > right) {
-        return -1;
-    }
+    mergeSort(movies);
 
-    int middle = left + (right - left) / 2;
-    string normalizedMovieTitle = normalizeTitle(movies[middle].title);
-    string normalizedTarget = normalizeTitle(title);
-    comparisons++;
+    string normalizedTarget = normalizeTitle(target);
 
-    if (normalizedMovieTitle == normalizedTarget) {
-        return middle;
-    }
+    function<const Movie*(int, int)> searchRecursively =
+        [&](int left, int right) -> const Movie* {
+            if (left > right) {
+                return nullptr;
+            }
 
-    if (normalizedMovieTitle < normalizedTarget) {
-        return binarySearch(
-            movies,
-            title,
-            comparisons,
-            middle + 1,
-            right,
-            true
-        );
-    }
+            int middle = left + (right - left) / 2;
+            string currentTitle = normalizeTitle(movies[middle].title);
+            result.comparisons++;
 
-    return binarySearch(
-        movies,
-        title,
-        comparisons,
-        left,
-        middle - 1,
-        true
+            if (currentTitle == normalizedTarget) {
+                return &movies[middle];
+            }
+
+            if (currentTitle < normalizedTarget) {
+                return searchRecursively(middle + 1, right);
+            }
+
+            return searchRecursively(left, middle - 1);
+        };
+
+    result.movie = searchRecursively(
+        0,
+        static_cast<int>(movies.size()) - 1
     );
-}
 
+    return result;
+}

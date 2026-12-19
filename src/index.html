@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#090a0e">
+    <title>CineFind — Movie Search</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="./static/css/style.css">
+
+    <style>
+        .chart-canvas {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            min-height: 240px;
+            z-index: 2;
+        }
+        .chart-svg {
+            width: 100%;
+            height: 100%;
+            min-height: 240px;
+            display: block;
+            overflow: visible;
+        }
+        .chart-point {
+            cursor: pointer;
+            transition: r 0.15s ease;
+        }
+        .chart-tooltip {
+            position: absolute;
+            top: 8px;
+            right: 10px;
+            padding: 8px 12px;
+            border-radius: 10px;
+            background: rgba(12, 14, 20, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            font-size: 12px;
+            line-height: 1.5;
+            color: #f4f4f6;
+            pointer-events: none;
+            backdrop-filter: blur(8px);
+            z-index: 5;
+        }
+        .chart-tooltip strong {
+            display: block;
+            margin-bottom: 2px;
+            font-size: 12px;
+            letter-spacing: 0.04em;
+        }
+        .complexity-item {
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+        .complexity-item.is-highlighted {
+            border-color: rgba(255, 255, 255, 0.28);
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .complexity-live-meta {
+            display: block;
+            margin-top: 4px;
+            font-size: 12px;
+            opacity: 0.78;
+        }
+        #benchmark-tbody tr {
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+        #benchmark-tbody tr.is-active-row {
+            background: rgba(255, 255, 255, 0.06);
+        }
+        .table-cell-sub {
+            display: block;
+            font-size: 11px;
+            opacity: 0.68;
+            margin-top: 2px;
+        }
+        .status-pill {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+            background: rgba(255, 255, 255, 0.08);
+        }
+        .status-pill.is-done {
+            background: rgba(34, 197, 94, 0.16);
+            color: #4ade80;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-shell">
+
+        <header class="topbar">
+            <a class="brand" href="#home">
+                <span class="brand-icon">▶</span>
+                <span>CINE<span>FIND</span></span>
+            </a>
+
+            <nav class="main-nav">
+                <a class="nav-link active" href="#search">Discover</a>
+                <a class="nav-link" href="#benchmark">Benchmark</a>
+                <a class="nav-link" href="#about">About</a>
+            </nav>
+
+            <div class="topbar-meta">
+                <span class="status-dot"></span>
+                <span>MOVIE DATABASE</span>
+            </div>
+        </header>
+
+        <main id="home">
+
+            <section class="hero" id="search">
+                <div class="hero-decoration" aria-hidden="true">
+                    <div class="reel reel-one"></div>
+                    <div class="reel reel-two"></div>
+                    <div class="film-strip"></div>
+                </div>
+
+                <div class="hero-content">
+                    <div class="eyebrow">
+                        <span></span>
+                        YOUR MOVIE DISCOVERY ROOM
+                    </div>
+
+                    <h1>
+                        EVERY MOVIE HAS<br>
+                        <span>A STORY TO FIND.</span>
+                    </h1>
+
+                    <p class="hero-description">
+                        Temukan film dari The Movies Dataset dan lihat bagaimana
+                        algoritma pencarian bekerja di balik layar.
+                    </p>
+
+                    <div class="hero-stats">
+                        <div>
+                            <strong id="hero-dataset-count">45K+</strong>
+                            <span>Movie records</span>
+                        </div>
+                        <div>
+                            <strong>02</strong>
+                            <span>Search algorithms</span>
+                        </div>
+                        <div>
+                            <strong>01</strong>
+                            <span>Movie database</span>
+                        </div>
+                    </div>
+
+                    <form id="search-form" class="search-panel">
+                        <div class="search-field">
+                            <label for="movie-title">FIND YOUR MOVIE</label>
+
+                            <div class="search-input-wrap">
+                                <span class="search-symbol">⌕</span>
+                                <input
+                                    id="movie-title"
+                                    name="title"
+                                    type="text"
+                                    placeholder="Search movie title..."
+                                    autocomplete="off"
+                                >
+                                <kbd>ENTER</kbd>
+                            </div>
+                        </div>
+
+                        <div class="search-bottom">
+                            <div class="algorithm-field">
+                                <label for="algorithm">SEARCH METHOD</label>
+                                <select id="algorithm" name="algorithm">
+                                    <option value="linear">Linear Search</option>
+                                    <option value="binary">Binary Search</option>
+                                </select>
+                            </div>
+
+                            <button class="primary-button" type="submit">
+                                Find Movie <span>→</span>
+                            </button>
+                        </div>
+
+                        <p class="form-note" id="form-note">
+                            Masukkan judul film dan pilih algoritma pencarian.
+                        </p>
+                    </form>
+                </div>
+
+                <div class="hero-caption">
+                    <span>01</span>
+                    <span>THE CINEMA OF DATA</span>
+                    <span class="caption-line"></span>
+                </div>
+            </section>
+
+            <section class="result-section" id="results">
+                <div class="section-heading">
+                    <div>
+                        <div class="section-kicker">NOW SEARCHING</div>
+                        <h2>Movie <span>Spotlight</span></h2>
+                    </div>
+
+                    <span class="section-label">
+                        <span class="status-dot"></span>
+                        SEARCH RESULT
+                    </span>
+                </div>
+
+                <div class="result-grid">
+
+                    <article class="movie-card panel">
+                        <div id="result-empty" class="result-empty">
+                            <div class="empty-reel">▶</div>
+                            <h3>YOUR NEXT MOVIE IS WAITING</h3>
+                            <p>
+                                Hasil pencarian film akan muncul di sini,
+                                lengkap dengan poster dan informasi film.
+                            </p>
+                        </div>
+
+                        <div id="result-content" class="result-content" hidden>
+                            <div class="poster-frame">
+                                <div class="poster-fallback" id="poster-fallback">
+                                    <span>NO POSTER</span>
+                                    <strong>CINEFIND</strong>
+                                </div>
+
+                                <img
+                                    id="preview-poster"
+                                    class="poster-image"
+                                    src=""
+                                    alt="Movie poster"
+                                    hidden
+                                >
+
+                                <div class="poster-overlay">
+                                    <span>SEARCH RESULT</span>
+                                </div>
+                            </div>
+
+                            <div class="movie-details">
+                                <div class="movie-overline">MOVIE FOUND</div>
+
+                                <h3 id="preview-title">—</h3>
+
+                                <div class="movie-tags">
+                                    <span id="preview-genre">Genre unavailable</span>
+                                    <span id="preview-year">Year —</span>
+                                    <span id="preview-popularity">Popularity —</span>
+                                </div>
+
+                                <div class="movie-extra">
+                                    <span>MOVIE ID</span>
+                                    <strong id="preview-id">—</strong>
+                                </div>
+
+                                <p class="preview-note">
+                                    Poster dan informasi film berasal dari
+                                    The Movies Dataset.
+                                </p>
+                            </div>
+                        </div>
+                    </article>
+
+                    <aside class="metrics-card panel">
+                        <div class="metrics-heading">
+                            <span>ALGORITHM REPORT</span>
+                            <span class="report-icon">⌁</span>
+                        </div>
+
+                        <div class="metric-item">
+                            <span>Search algorithm</span>
+                            <strong id="metric-algorithm">—</strong>
+                        </div>
+
+                        <div class="metric-item">
+                            <span>Comparisons</span>
+                            <strong id="metric-comparisons">—</strong>
+                        </div>
+
+                        <div class="metric-item">
+                            <span>Execution time</span>
+                            <strong id="metric-time">—</strong>
+                        </div>
+
+                        <div class="metrics-footnote">
+                            Hasil pengukuran akan ditampilkan setelah
+                            algoritma dijalankan.
+                        </div>
+                    </aside>
+
+                </div>
+            </section>
+
+            <section class="benchmark-section" id="benchmark">
+                <div class="section-heading">
+                    <div>
+                        <div class="section-kicker">BEHIND THE SCREEN</div>
+                        <h2>Performance <span>Lab</span></h2>
+                        <p class="section-description">
+                            Bandingkan performa Linear Search dan Binary Search
+                            berdasarkan ukuran data dan skenario pengujian.
+                        </p>
+                    </div>
+
+                    <span class="section-label">ALGORITHM ANALYSIS</span>
+                </div>
+
+                <div class="benchmark-controls panel">
+                    <div class="benchmark-field">
+                        <label for="scenario">TEST SCENARIO</label>
+                        <select id="scenario">
+                            <option value="best">Best case</option>
+                            <option value="average" selected>Average case</option>
+                            <option value="worst">Worst case</option>
+                        </select>
+                    </div>
+
+                    <div class="benchmark-field size-field">
+                        <label>INPUT SIZE (N)</label>
+
+                        <div class="size-chips">
+                            <button type="button" class="size-chip active" data-size="100">100</button>
+                            <button type="button" class="size-chip" data-size="200">200</button>
+                            <button type="button" class="size-chip" data-size="400">400</button>
+                            <button type="button" class="size-chip" data-size="600">600</button>
+                            <button type="button" class="size-chip" data-size="800">800</button>
+                            <button type="button" class="size-chip" data-size="1000">1,000</button>
+                            <input id="custom-benchmark-size" class="custom-size-input" type="number" min="1" step="1" inputmode="numeric" placeholder="Custom n" aria-label="Custom input size">
+                            <button type="button" class="size-chip" data-size="all">All</button>
+                        </div>
+                        <small class="size-limit-note">Custom input maksimal 45.390 data. Nilai yang lebih besar otomatis diproses sebagai 45.390.</small>
+                    </div>
+
+                    <button type="button" class="secondary-button" id="benchmark-button">
+                        Run benchmark →
+                    </button>
+
+                    <p id="benchmark-note" class="benchmark-note">
+                        Pilih ukuran input atau All, lalu klik Run benchmark untuk menguji performa algoritma.
+                    </p>
+                </div>
+
+                <div class="benchmark-grid">
+                    <article class="chart-card panel">
+                        <div class="chart-header">
+                            <div>
+                                <h3>Execution Time Comparison</h3>
+                                <p id="chart-subtitle">Running time berdasarkan ukuran input</p>
+                            </div>
+
+                            <div class="legend">
+                                <span><i class="legend-linear"></i> Linear</span>
+                                <span><i class="legend-binary"></i> Binary</span>
+                            </div>
+                        </div>
+
+                        <div class="chart-placeholder" id="chart-placeholder">
+                            <div class="chart-grid" id="chart-grid">
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                            </div>
+
+                            <div class="chart-empty-message" id="chart-empty-message">
+                                <span>⌁</span>
+                                <strong>NO BENCHMARK DATA</strong>
+                                <small>Grafik akan muncul setelah pengujian dijalankan.</small>
+                            </div>
+
+                            <div class="chart-canvas" id="benchmark-chart-canvas" hidden></div>
+
+                            <div class="chart-x-labels" id="chart-x-labels">
+                                <span>100</span>
+                                <span>200</span>
+                                <span>400</span>
+                                <span>600</span>
+                                <span>800</span>
+                                <span>1,000</span>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="complexity-card panel">
+                        <div class="section-kicker" id="complexity-kicker">BIG-O ANALYSIS · AVERAGE CASE</div>
+                        <h3>Algorithm Complexity</h3>
+
+                        <div class="complexity-item" id="linear-complexity-item">
+                            <div>
+                                <span class="complexity-dot linear-dot"></span>
+                                Linear Search
+                                <span class="complexity-live-meta" id="linear-live-meta">Iterative · Menunggu benchmark</span>
+                            </div>
+                            <strong id="linear-big-o">O(n)</strong>
+                            <small id="linear-sub">Iterative</small>
+                        </div>
+
+                        <div class="complexity-item" id="binary-complexity-item">
+                            <div>
+                                <span class="complexity-dot binary-dot"></span>
+                                Binary Search
+                                <span class="complexity-live-meta" id="binary-live-meta">Recursive · Menunggu benchmark</span>
+                            </div>
+                            <strong id="binary-big-o">O(log n)</strong>
+                            <small id="binary-sub">Recursive</small>
+                        </div>
+
+                        <p class="complexity-note" id="complexity-note">
+                            Binary Search memerlukan data yang sudah diurutkan
+                            berdasarkan judul film.
+                        </p>
+                    </article>
+                </div>
+
+                <article class="table-card panel">
+                    <div class="table-heading">
+                        <div>
+                            <div class="section-kicker">TEST RECORD</div>
+                            <h3>Benchmark Results</h3>
+                        </div>
+                        <span class="section-label" id="benchmark-status-badge">PENDING</span>
+                    </div>
+
+                    <div class="table-scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Input Size</th>
+                                    <th>Scenario</th>
+                                    <th>Linear Search</th>
+                                    <th>Binary Search</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="benchmark-tbody">
+                                <tr data-size="100"><td>100</td><td>—</td><td>—</td><td>—</td><td>Pending</td></tr>
+                                <tr data-size="200"><td>200</td><td>—</td><td>—</td><td>—</td><td>Pending</td></tr>
+                                <tr data-size="400"><td>400</td><td>—</td><td>—</td><td>—</td><td>Pending</td></tr>
+                                <tr data-size="600"><td>600</td><td>—</td><td>—</td><td>—</td><td>Pending</td></tr>
+                                <tr data-size="800"><td>800</td><td>—</td><td>—</td><td>—</td><td>Pending</td></tr>
+                                <tr data-size="1000"><td>1,000</td><td>—</td><td>—</td><td>—</td><td>Pending</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </article>
+            </section>
+
+            <section class="about-section" id="about">
+                <div class="about-copy">
+                    <div class="section-kicker">ABOUT THE PROJECT</div>
+                    <h2>More than just<br><span>finding a movie.</span></h2>
+
+                    <p>
+                        CineFind merupakan aplikasi untuk mempelajari dan
+                        membandingkan Linear Search dan Binary Search
+                        menggunakan dataset film.
+                    </p>
+                </div>
+
+                <div class="about-facts panel">
+                    <div><span>Dataset</span><strong>The Movies Dataset</strong></div>
+                    <div><span>Search key</span><strong>Movie title</strong></div>
+                    <div><span>Algorithms</span><strong>Linear & Binary Search</strong></div>
+                    <div><span>Design concept</span><strong>Cinema Experience</strong></div>
+                </div>
+            </section>
+
+        </main>
+
+        <footer class="footer">
+            <a class="brand footer-brand" href="#home">
+                <span class="brand-icon">▶</span>
+                <span>CINE<span>FIND</span></span>
+            </a>
+
+            <p>Algorithm Analysis Project · The Movies Dataset</p>
+
+            <a href="#home" class="back-top">BACK TO TOP ↑</a>
+        </footer>
+
+    </div>
+
+    <script src="./static/js/script.js"></script>
+</body>
+</html>

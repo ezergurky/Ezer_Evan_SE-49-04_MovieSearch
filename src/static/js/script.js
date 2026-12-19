@@ -32,8 +32,6 @@ const binaryLiveMeta = document.getElementById("binary-live-meta");
 const complexityNote = document.getElementById("complexity-note");
 
 const BENCHMARK_SIZES = [100, 200, 400, 600, 800, 1000];
-const MAX_BENCHMARK_SIZE = 45390;
-const customBenchmarkSize = document.getElementById("custom-benchmark-size");
 
 const COMPLEXITY_PROFILES = {
     best: {
@@ -279,23 +277,7 @@ function getLegendColors() {
     };
 }
 
-function getBenchmarkSizes(scenarioKey) {
-    const scenarioData = benchmarkStore[scenarioKey] || {};
-    const customSizes = Object.keys(scenarioData)
-        .map((size) => Number(size))
-        .filter((size) => Number.isInteger(size) && !BENCHMARK_SIZES.includes(size));
-
-    return [...new Set([...BENCHMARK_SIZES, ...customSizes])].sort((a, b) => a - b);
-}
-
 function getCompletedRows(scenarioKey) {
-    const scenarioData = benchmarkStore[scenarioKey] || {};
-    return getBenchmarkSizes(scenarioKey)
-        .map((size) => scenarioData[size])
-        .filter(Boolean);
-}
-
-function getStandardCompletedRows(scenarioKey) {
     const scenarioData = benchmarkStore[scenarioKey] || {};
     return BENCHMARK_SIZES.map((size) => scenarioData[size]).filter(Boolean);
 }
@@ -318,15 +300,9 @@ function getComparisonLabel(row) {
 }
 
 function updateStatusBadge(scenarioKey) {
-    const completedCount = getStandardCompletedRows(scenarioKey).length;
-    const scenarioData = benchmarkStore[scenarioKey] || {};
-    const customCompleted = selectedSize !== "all" &&
-        !BENCHMARK_SIZES.includes(selectedSize) &&
-        Boolean(scenarioData[selectedSize]);
+    const completedCount = getCompletedRows(scenarioKey).length;
 
-    if (customCompleted) {
-        benchmarkStatusBadge.textContent = "CUSTOM DONE";
-    } else if (completedCount === 0) {
+    if (completedCount === 0) {
         benchmarkStatusBadge.textContent = "PENDING";
     } else if (completedCount < BENCHMARK_SIZES.length) {
         benchmarkStatusBadge.textContent = `${completedCount}/${BENCHMARK_SIZES.length} DONE`;
@@ -382,7 +358,7 @@ function renderBenchmarkTable(scenarioKey) {
     const scenarioData = benchmarkStore[scenarioKey] || {};
     benchmarkTbody.innerHTML = "";
 
-    getBenchmarkSizes(scenarioKey).forEach((size) => {
+    BENCHMARK_SIZES.forEach((size) => {
         const row = scenarioData[size];
         const tr = document.createElement("tr");
         tr.dataset.size = String(size);
@@ -434,7 +410,6 @@ function renderBenchmarkTable(scenarioKey) {
 
 function renderBenchmarkChart(scenarioKey) {
     const completedRows = getCompletedRows(scenarioKey);
-    const chartSizes = getBenchmarkSizes(scenarioKey);
     const profile = COMPLEXITY_PROFILES[scenarioKey] || COMPLEXITY_PROFILES.average;
 
     if (completedRows.length === 0) {
@@ -454,7 +429,7 @@ function renderBenchmarkChart(scenarioKey) {
     chartXLabels.hidden = true;
     chartCanvas.hidden = false;
 
-    chartSubtitle.textContent = `Running time (${profile.label}) · ${completedRows.length}/${chartSizes.length} ukuran teruji`;
+    chartSubtitle.textContent = `Running time (${profile.label}) · ${completedRows.length}/${BENCHMARK_SIZES.length} ukuran teruji`;
 
     const width = 620;
     const height = 250;
@@ -471,12 +446,12 @@ function renderBenchmarkChart(scenarioKey) {
     const maxY = rawMax * 1.18;
 
     const getXByIndex = (index) => {
-        if (chartSizes.length <= 1) return pad.left + plotW / 2;
-        return pad.left + (index / (chartSizes.length - 1)) * plotW;
+        if (BENCHMARK_SIZES.length <= 1) return pad.left + plotW / 2;
+        return pad.left + (index / (BENCHMARK_SIZES.length - 1)) * plotW;
     };
 
     const getXBySize = (size) => {
-        const idx = chartSizes.indexOf(size);
+        const idx = BENCHMARK_SIZES.indexOf(size);
         return getXByIndex(idx >= 0 ? idx : 0);
     };
 
@@ -526,7 +501,7 @@ function renderBenchmarkChart(scenarioKey) {
 
     const activeX = getXBySize(activeRow.size);
 
-    const xLabelsSvg = chartSizes.map((size, i) => {
+    const xLabelsSvg = BENCHMARK_SIZES.map((size, i) => {
         const isTested = Boolean(benchmarkStore[scenarioKey][size]);
         const isActive = size === activeRow.size;
 
@@ -682,12 +657,6 @@ function selectSizeOption(sizeValue) {
         focusedSize = selectedSize;
     }
 
-    if (selectedSize === "all" || BENCHMARK_SIZES.includes(selectedSize)) {
-        customBenchmarkSize.value = "";
-    } else {
-        customBenchmarkSize.value = String(selectedSize);
-    }
-
     sizeChips.forEach((chip) => {
         const chipVal = chip.dataset.size === "all" ? "all" : Number(chip.dataset.size);
         chip.classList.toggle("active", chipVal === selectedSize);
@@ -698,13 +667,8 @@ function selectSizeOption(sizeValue) {
 
 sizeChips.forEach((chip) => {
     chip.addEventListener("click", () => {
-        customBenchmarkSize.value = "";
         selectSizeOption(chip.dataset.size);
     });
-});
-
-customBenchmarkSize.addEventListener("input", () => {
-    sizeChips.forEach((chip) => chip.classList.remove("active"));
 });
 
 scenarioSelect.addEventListener("change", () => {
@@ -714,30 +678,6 @@ scenarioSelect.addEventListener("change", () => {
 async function runBenchmark() {
     const scenarioKey = scenarioSelect.value;
     const scenarioText = scenarioSelect.options[scenarioSelect.selectedIndex].text;
-    const rawCustomSize = customBenchmarkSize.value.trim();
-    let adjustmentMessage = "";
-
-    if (rawCustomSize !== "") {
-        const parsedCustomSize = Number(rawCustomSize);
-
-        if (!Number.isInteger(parsedCustomSize) || parsedCustomSize < 1) {
-            benchmarkStatusBadge.textContent = "ERROR";
-            benchmarkNote.textContent = "Custom input harus berupa bilangan bulat minimal 1.";
-            customBenchmarkSize.focus();
-            return;
-        }
-
-        const normalizedCustomSize = Math.min(parsedCustomSize, MAX_BENCHMARK_SIZE);
-
-        if (parsedCustomSize > MAX_BENCHMARK_SIZE) {
-            adjustmentMessage = ` Input ${formatNumber(parsedCustomSize)} melebihi batas, sehingga diproses sebagai n = ${formatNumber(MAX_BENCHMARK_SIZE)}.`;
-        }
-
-        customBenchmarkSize.value = String(normalizedCustomSize);
-        selectedSize = normalizedCustomSize;
-        focusedSize = normalizedCustomSize;
-    }
-
     const sizesToRun = selectedSize === "all" ? BENCHMARK_SIZES : [selectedSize];
 
     try {
@@ -749,7 +689,7 @@ async function runBenchmark() {
         benchmarkNote.textContent =
             selectedSize === "all"
                 ? `Menjalankan benchmark (${scenarioText}) untuk semua ukuran (100 s.d. 1,000)...`
-                : `Menjalankan benchmark (${scenarioText}) untuk n = ${formatNumber(selectedSize)}...${adjustmentMessage}`;
+                : `Menjalankan benchmark (${scenarioText}) untuk n = ${formatNumber(selectedSize)}...`;
 
         const response = await fetch("/api/benchmark", {
             method: "POST",

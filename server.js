@@ -7,8 +7,8 @@ const ROOT = __dirname;
 const PORT = 3000;
 
 const CPP_PROGRAM = path.join(ROOT, "build", "cinefind.exe");
+const DEFAULT_BENCHMARK_SIZES = [100, 200, 400, 600, 800, 1000];
 
-// Mengirim respons JSON.
 function sendJSON(res, statusCode, data) {
   res.writeHead(statusCode, {
     "Content-Type": "application/json; charset=utf-8",
@@ -17,8 +17,6 @@ function sendJSON(res, statusCode, data) {
 
   res.end(JSON.stringify(data));
 }
-
-// Mengirim file frontend.
 
 function sendFile(res, filePath, contentType) {
   fs.readFile(filePath, (error, content) => {
@@ -45,7 +43,6 @@ function sendFile(res, filePath, contentType) {
   });
 }
 
-// Membaca request JSON dari browser.
 function readRequestBody(req) {
   return new Promise((resolve, reject) => {
     let body = "";
@@ -66,7 +63,7 @@ function readRequestBody(req) {
 
     req.on("end", () => {
       try {
-        resolve(JSON.parse(body));
+        resolve(body ? JSON.parse(body) : {});
       } catch (error) {
         reject(new Error("Format JSON tidak valid."));
       }
@@ -78,12 +75,11 @@ function readRequestBody(req) {
   });
 }
 
-// Menjalankan program C++.
-function runCppSearch(title, algorithm) {
+function execCpp(args) {
   return new Promise((resolve, reject) => {
     execFile(
       CPP_PROGRAM,
-      [title, algorithm],
+      args,
       {
         cwd: ROOT,
         windowsHide: true,
@@ -96,68 +92,80 @@ function runCppSearch(title, algorithm) {
         try {
           result = JSON.parse(stdout);
         } catch (parseError) {
-          const detail = stderr.trim() || "Output backend tidak valid.";
+          const detail =
+            stderr.trim() ||
+            (error ? error.message : "") ||
+            "Output backend tidak valid.";
 
           reject(new Error(detail));
           return;
         }
 
         if (!result.success) {
-          reject(new Error(result.message || "Pencarian gagal."));
+          reject(new Error(result.message || "Eksekusi backend gagal."));
           return;
         }
 
         resolve(result);
-      },
+      }
     );
   });
 }
 
-// Menangani request HTTP.
+function runCppSearch(title, algorithm) {
+  return execCpp([title, algorithm]);
+}
+
+function runCppBenchmark(scenario, sizes) {
+  return execCpp(["--benchmark", scenario, sizes.join(",")]);
+}
+
+function normalizeScenario(raw) {
+  const value = String(raw || "average").trim().toLowerCase();
+
+  if (value === "best" || value === "best case") return "best";
+  if (value === "worst" || value === "worst case") return "worst";
+  if (value === "average" || value === "average case") return "average";
+
+  return null;
+}
+
 async function handleRequest(req, res) {
   const requestURL = new URL(
     req.url,
-    `http://${req.headers.host || "localhost"}`,
+    `http://${req.headers.host || "localhost"}`
   );
   const pathname = requestURL.pathname;
 
-  // Menampilkan halaman utama.
   if (req.method === "GET" && pathname === "/") {
     sendFile(res, path.join(ROOT, "index.html"), "text/html; charset=utf-8");
-
     return;
   }
 
-  // Mengirim CSS.
   if (req.method === "GET" && pathname === "/static/css/style.css") {
     sendFile(
       res,
       path.join(ROOT, "static", "css", "style.css"),
-      "text/css; charset=utf-8",
+      "text/css; charset=utf-8"
     );
-
     return;
   }
 
-  // Mengirim JavaScript.
   if (req.method === "GET" && pathname === "/static/js/script.js") {
     sendFile(
       res,
       path.join(ROOT, "static", "js", "script.js"),
-      "application/javascript; charset=utf-8",
+      "application/javascript; charset=utf-8"
     );
-
     return;
   }
 
-  // API pencarian film.
   if (pathname === "/api/search") {
     if (req.method !== "POST") {
       sendJSON(res, 405, {
         success: false,
         message: "Method tidak diizinkan.",
       });
-
       return;
     }
 
@@ -170,12 +178,10 @@ async function handleRequest(req, res) {
         success: false,
         message: error.message,
       });
-
       return;
     }
 
     const title = typeof body.title === "string" ? body.title.trim() : "";
-
     const algorithm = body.algorithm;
 
     if (!title) {
@@ -183,7 +189,6 @@ async function handleRequest(req, res) {
         success: false,
         message: "Judul film harus diisi.",
       });
-
       return;
     }
 
@@ -192,13 +197,11 @@ async function handleRequest(req, res) {
         success: false,
         message: "Algoritma tidak dikenal.",
       });
-
       return;
     }
 
     try {
       const result = await runCppSearch(title, algorithm);
-
       sendJSON(res, 200, result);
     } catch (error) {
       sendJSON(res, 500, {
@@ -210,14 +213,73 @@ async function handleRequest(req, res) {
     return;
   }
 
-  // Jika alamat tidak ditemukan.
+  if (pathname === "/api/benchmark") {
+    if (req.method !== "POST") {
+      sendJSON(res, 405, {
+        success: false,
+        message: "Method tidak diizinkan.",
+      });
+      return;
+    }
+
+    let body;
+
+    try {
+      body = await readRequestBody(req);
+    } catch (error) {
+      sendJSON(res, 400, {
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
+    const scenario = normalizeScenario(body.scenario);
+
+    if (!scenario) {
+      sendJSON(res, 400, {
+        success: false,
+        message: "Skenario benchmark tidak valid (gunakan best, average, atau worst).",
+      });
+      return;
+    }
+
+    let sizes = DEFAULT_BENCHMARK_SIZES;
+
+    if (Array.isArray(body.sizes) && body.sizes.length > 0) {
+      const parsed = body.sizes
+        .map((n) => Number(n))
+        .filter((n) => Number.isInteger(n) && n > 0 && n <= 50000);
+
+      if (parsed.length > 0) {
+        sizes = parsed;
+      }
+    }
+
+    try {
+      const result = await runCppBenchmark(scenario, sizes);
+      sendJSON(res, 200, result);
+    } catch (error) {
+      const hint =
+        error.message === "Algoritma tidak dikenal."
+          ? " Backend C++ belum dikompilasi ulang dengan mode --benchmark. Jalankan perintah kompilasi g++ terlebih dahulu."
+          : "";
+
+      sendJSON(res, 500, {
+        success: false,
+        message: `${error.message}${hint}`,
+      });
+    }
+
+    return;
+  }
+
   sendJSON(res, 404, {
     success: false,
     message: "Halaman tidak ditemukan.",
   });
 }
 
-// Menjalankan HTTP server.
 const server = http.createServer((req, res) => {
   handleRequest(req, res).catch((error) => {
     console.error("Server error:", error);

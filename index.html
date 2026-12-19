@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -12,6 +11,87 @@
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="./static/css/style.css">
+
+    <style>
+        .chart-canvas {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            min-height: 240px;
+            z-index: 2;
+        }
+        .chart-svg {
+            width: 100%;
+            height: 100%;
+            min-height: 240px;
+            display: block;
+            overflow: visible;
+        }
+        .chart-point {
+            cursor: pointer;
+            transition: r 0.15s ease;
+        }
+        .chart-tooltip {
+            position: absolute;
+            top: 8px;
+            right: 10px;
+            padding: 8px 12px;
+            border-radius: 10px;
+            background: rgba(12, 14, 20, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            font-size: 12px;
+            line-height: 1.5;
+            color: #f4f4f6;
+            pointer-events: none;
+            backdrop-filter: blur(8px);
+            z-index: 5;
+        }
+        .chart-tooltip strong {
+            display: block;
+            margin-bottom: 2px;
+            font-size: 12px;
+            letter-spacing: 0.04em;
+        }
+        .complexity-item {
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+        .complexity-item.is-highlighted {
+            border-color: rgba(255, 255, 255, 0.28);
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .complexity-live-meta {
+            display: block;
+            margin-top: 4px;
+            font-size: 12px;
+            opacity: 0.78;
+        }
+        #benchmark-tbody tr {
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+        #benchmark-tbody tr.is-active-row {
+            background: rgba(255, 255, 255, 0.06);
+        }
+        .table-cell-sub {
+            display: block;
+            font-size: 11px;
+            opacity: 0.68;
+            margin-top: 2px;
+        }
+        .status-pill {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+            background: rgba(255, 255, 255, 0.08);
+        }
+        .status-pill.is-done {
+            background: rgba(34, 197, 94, 0.16);
+            color: #4ade80;
+        }
+    </style>
 </head>
 <body>
     <div class="app-shell">
@@ -36,7 +116,6 @@
 
         <main id="home">
 
-            <!-- HERO AND SEARCH -->
             <section class="hero" id="search">
                 <div class="hero-decoration" aria-hidden="true">
                     <div class="reel reel-one"></div>
@@ -62,7 +141,7 @@
 
                     <div class="hero-stats">
                         <div>
-                            <strong>45K+</strong>
+                            <strong id="hero-dataset-count">45K+</strong>
                             <span>Movie records</span>
                         </div>
                         <div>
@@ -119,7 +198,6 @@
                 </div>
             </section>
 
-            <!-- SEARCH RESULT -->
             <section class="result-section" id="results">
                 <div class="section-heading">
                     <div>
@@ -218,7 +296,6 @@
                 </div>
             </section>
 
-            <!-- BENCHMARK -->
             <section class="benchmark-section" id="benchmark">
                 <div class="section-heading">
                     <div>
@@ -237,9 +314,9 @@
                     <div class="benchmark-field">
                         <label for="scenario">TEST SCENARIO</label>
                         <select id="scenario">
-                            <option>Best case</option>
-                            <option selected>Average case</option>
-                            <option>Worst case</option>
+                            <option value="best">Best case</option>
+                            <option value="average" selected>Average case</option>
+                            <option value="worst">Worst case</option>
                         </select>
                     </div>
 
@@ -247,12 +324,12 @@
                         <label>INPUT SIZE (N)</label>
 
                         <div class="size-chips">
-                            <button type="button" class="size-chip active">100</button>
-                            <button type="button" class="size-chip">200</button>
-                            <button type="button" class="size-chip">400</button>
-                            <button type="button" class="size-chip">600</button>
-                            <button type="button" class="size-chip">800</button>
-                            <button type="button" class="size-chip">1,000</button>
+                            <button type="button" class="size-chip active" data-size="100">100</button>
+                            <button type="button" class="size-chip" data-size="200">200</button>
+                            <button type="button" class="size-chip" data-size="400">400</button>
+                            <button type="button" class="size-chip" data-size="600">600</button>
+                            <button type="button" class="size-chip" data-size="800">800</button>
+                            <button type="button" class="size-chip" data-size="1000">1,000</button>
                         </div>
                     </div>
 
@@ -261,7 +338,7 @@
                     </button>
 
                     <p id="benchmark-note" class="benchmark-note">
-                        Pengujian benchmark belum dijalankan.
+                        Pilih skenario lalu klik Run benchmark untuk menguji performa algoritma.
                     </p>
                 </div>
 
@@ -270,7 +347,7 @@
                         <div class="chart-header">
                             <div>
                                 <h3>Execution Time Comparison</h3>
-                                <p>Running time berdasarkan ukuran input</p>
+                                <p id="chart-subtitle">Running time berdasarkan ukuran input</p>
                             </div>
 
                             <div class="legend">
@@ -279,21 +356,23 @@
                             </div>
                         </div>
 
-                        <div class="chart-placeholder">
-                            <div class="chart-grid">
+                        <div class="chart-placeholder" id="chart-placeholder">
+                            <div class="chart-grid" id="chart-grid">
                                 <span></span>
                                 <span></span>
                                 <span></span>
                                 <span></span>
                             </div>
 
-                            <div class="chart-empty-message">
+                            <div class="chart-empty-message" id="chart-empty-message">
                                 <span>⌁</span>
                                 <strong>NO BENCHMARK DATA</strong>
                                 <small>Grafik akan muncul setelah pengujian dijalankan.</small>
                             </div>
 
-                            <div class="chart-x-labels">
+                            <div class="chart-canvas" id="benchmark-chart-canvas" hidden></div>
+
+                            <div class="chart-x-labels" id="chart-x-labels">
                                 <span>100</span>
                                 <span>200</span>
                                 <span>400</span>
@@ -305,28 +384,30 @@
                     </article>
 
                     <article class="complexity-card panel">
-                        <div class="section-kicker">BIG-O ANALYSIS</div>
+                        <div class="section-kicker" id="complexity-kicker">BIG-O ANALYSIS · AVERAGE CASE</div>
                         <h3>Algorithm Complexity</h3>
 
-                        <div class="complexity-item">
+                        <div class="complexity-item" id="linear-complexity-item">
                             <div>
                                 <span class="complexity-dot linear-dot"></span>
                                 Linear Search
+                                <span class="complexity-live-meta" id="linear-live-meta">Iterative · Menunggu benchmark</span>
                             </div>
-                            <strong>O(n)</strong>
-                            <small>Iterative</small>
+                            <strong id="linear-big-o">O(n)</strong>
+                            <small id="linear-sub">Iterative</small>
                         </div>
 
-                        <div class="complexity-item">
+                        <div class="complexity-item" id="binary-complexity-item">
                             <div>
                                 <span class="complexity-dot binary-dot"></span>
                                 Binary Search
+                                <span class="complexity-live-meta" id="binary-live-meta">Recursive · Menunggu benchmark</span>
                             </div>
-                            <strong>O(log n)</strong>
-                            <small>Recursive</small>
+                            <strong id="binary-big-o">O(log n)</strong>
+                            <small id="binary-sub">Recursive</small>
                         </div>
 
-                        <p class="complexity-note">
+                        <p class="complexity-note" id="complexity-note">
                             Binary Search memerlukan data yang sudah diurutkan
                             berdasarkan judul film.
                         </p>
@@ -339,7 +420,7 @@
                             <div class="section-kicker">TEST RECORD</div>
                             <h3>Benchmark Results</h3>
                         </div>
-                        <span class="section-label">PENDING</span>
+                        <span class="section-label" id="benchmark-status-badge">PENDING</span>
                     </div>
 
                     <div class="table-scroll">
@@ -354,20 +435,19 @@
                                 </tr>
                             </thead>
 
-                            <tbody>
-                                <tr><td>100</td><td>—</td><td>—</td><td>—</td><td>Pending</td></tr>
-                                <tr><td>200</td><td>—</td><td>—</td><td>—</td><td>Pending</td></tr>
-                                <tr><td>400</td><td>—</td><td>—</td><td>—</td><td>Pending</td></tr>
-                                <tr><td>600</td><td>—</td><td>—</td><td>—</td><td>Pending</td></tr>
-                                <tr><td>800</td><td>—</td><td>—</td><td>—</td><td>Pending</td></tr>
-                                <tr><td>1,000</td><td>—</td><td>—</td><td>—</td><td>Pending</td></tr>
+                            <tbody id="benchmark-tbody">
+                                <tr data-size="100"><td>100</td><td>—</td><td>—</td><td>—</td><td>Pending</td></tr>
+                                <tr data-size="200"><td>200</td><td>—</td><td>—</td><td>—</td><td>Pending</td></tr>
+                                <tr data-size="400"><td>400</td><td>—</td><td>—</td><td>—</td><td>Pending</td></tr>
+                                <tr data-size="600"><td>600</td><td>—</td><td>—</td><td>—</td><td>Pending</td></tr>
+                                <tr data-size="800"><td>800</td><td>—</td><td>—</td><td>—</td><td>Pending</td></tr>
+                                <tr data-size="1000"><td>1,000</td><td>—</td><td>—</td><td>—</td><td>Pending</td></tr>
                             </tbody>
                         </table>
                     </div>
                 </article>
             </section>
 
-            <!-- ABOUT -->
             <section class="about-section" id="about">
                 <div class="about-copy">
                     <div class="section-kicker">ABOUT THE PROJECT</div>

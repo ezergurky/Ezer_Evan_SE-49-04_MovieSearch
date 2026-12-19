@@ -38,24 +38,30 @@ const COMPLEXITY_PROFILES = {
         label: "Best case",
         linear: "O(1)",
         binary: "O(1)",
-        note: "Best case terjadi saat target berada di elemen pertama (Linear Search) atau tepat di titik tengah data terurut (Binary Search)."
+        note: "Best case terjadi saat target di indeks pertama (Linear) atau di tengah data terurut (Binary). Waktu eksekusi total Binary pada aplikasi ini mencakup Merge Sort O(n log n)."
     },
     average: {
         label: "Average case",
         linear: "O(n)",
         binary: "O(log n)",
-        note: "Binary Search memerlukan data yang sudah diurutkan berdasarkan judul film, namun rata-rata jauh lebih sedikit melakukan perbandingan dibanding Linear Search."
+        note: "Tahap pencarian Binary Search hanya membutuhkan O(log n) perbandingan, sedangkan waktu eksekusi total di aplikasi ini mencakup pengurutan Merge Sort O(n log n)."
     },
     worst: {
         label: "Worst case",
         linear: "O(n)",
         binary: "O(log n)",
-        note: "Saat film tidak ditemukan, Linear Search memeriksa seluruh n record sedangkan Binary Search memotong ruang pencarian setengahnya di tiap iterasi."
+        note: "Saat film tidak ditemukan, Linear Search memeriksa seluruh n data, sedangkan Binary Search hanya memerlukan sekitar log2(n) perbandingan setelah Merge Sort O(n log n)."
     }
 };
 
-let latestBenchmarkData = null;
+const benchmarkStore = {
+    best: {},
+    average: {},
+    worst: {}
+};
+
 let selectedSize = 100;
+let focusedSize = 100;
 
 function formatNumber(value) {
     return Number(value).toLocaleString("en-US");
@@ -148,6 +154,17 @@ function renderCineFindResult(movie, metrics) {
 
     document.getElementById("preview-year").textContent =
         yearMatch ? yearMatch[0] : "Year unavailable";
+
+    const popularityValue = Number(movie.popularity);
+    const popularityEl = document.getElementById("preview-popularity");
+    if (popularityEl) {
+        popularityEl.textContent =
+            movie.popularity !== null &&
+            movie.popularity !== undefined &&
+            Number.isFinite(popularityValue)
+                ? `Popularity ${popularityValue.toFixed(1)}`
+                : "Popularity unavailable";
+    }
 
     const posterUrl = buildPosterUrl(movie.poster_path);
 
@@ -260,6 +277,40 @@ function getLegendColors() {
     };
 }
 
+function getCompletedRows(scenarioKey) {
+    const scenarioData = benchmarkStore[scenarioKey] || {};
+    return BENCHMARK_SIZES.map((size) => scenarioData[size]).filter(Boolean);
+}
+
+function getComparisonLabel(row) {
+    const linCmp = Number(row.linear.comparisons);
+    const binCmp = Number(row.binary.comparisons);
+
+    if (linCmp > 0 && binCmp > 0) {
+        if (linCmp === binCmp) {
+            return "Same comparisons";
+        }
+        if (linCmp > binCmp) {
+            return `${(linCmp / binCmp).toFixed(1)}x fewer cmp`;
+        }
+        return `${(binCmp / linCmp).toFixed(1)}x more cmp`;
+    }
+
+    return row.status || "Completed";
+}
+
+function updateStatusBadge(scenarioKey) {
+    const completedCount = getCompletedRows(scenarioKey).length;
+
+    if (completedCount === 0) {
+        benchmarkStatusBadge.textContent = "PENDING";
+    } else if (completedCount < BENCHMARK_SIZES.length) {
+        benchmarkStatusBadge.textContent = `${completedCount}/${BENCHMARK_SIZES.length} DONE`;
+    } else {
+        benchmarkStatusBadge.textContent = "COMPLETED";
+    }
+}
+
 function updateComplexityCard(scenarioKey, activeRow = null) {
     const profile = COMPLEXITY_PROFILES[scenarioKey] || COMPLEXITY_PROFILES.average;
 
@@ -268,8 +319,13 @@ function updateComplexityCard(scenarioKey, activeRow = null) {
     binaryBigO.textContent = profile.binary;
 
     if (!activeRow) {
-        linearLiveMeta.textContent = "Iterative · Menunggu benchmark";
-        binaryLiveMeta.textContent = "Recursive · Menunggu benchmark";
+        const sizeLabel =
+            selectedSize === "all"
+                ? "Semua ukuran"
+                : `n=${formatNumber(selectedSize)}`;
+
+        linearLiveMeta.textContent = `Iterative · ${sizeLabel} belum diuji`;
+        binaryLiveMeta.textContent = `Recursive · ${sizeLabel} belum diuji`;
         complexityNote.textContent = profile.note;
         linearComplexityItem.classList.remove("is-highlighted");
         binaryComplexityItem.classList.remove("is-highlighted");
@@ -294,54 +350,78 @@ function updateComplexityCard(scenarioKey, activeRow = null) {
     binaryComplexityItem.classList.toggle("is-highlighted", binMs <= linMs);
 
     complexityNote.textContent =
-        `${profile.note} Pada n = ${formatNumber(activeRow.size)}, perbandingan turun dari ${formatNumber(linCmp)} (Linear) menjadi ${formatNumber(binCmp)} (Binary)` +
+        `${profile.note} Pada n = ${formatNumber(activeRow.size)}, jumlah perbandingan tercatat ${formatNumber(linCmp)} (Linear) vs ${formatNumber(binCmp)} (Binary)` +
         (ratio ? `, dengan ${fasterAlgo} ${ratio}x lebih cepat pada pengujian ini.` : ".");
 }
 
-function renderBenchmarkTable(results) {
+function renderBenchmarkTable(scenarioKey) {
+    const scenarioData = benchmarkStore[scenarioKey] || {};
     benchmarkTbody.innerHTML = "";
 
-    results.forEach((row) => {
+    BENCHMARK_SIZES.forEach((size) => {
+        const row = scenarioData[size];
         const tr = document.createElement("tr");
-        tr.dataset.size = String(row.size);
+        tr.dataset.size = String(size);
 
-        if (row.size === selectedSize) {
+        if (selectedSize !== "all" && size === focusedSize) {
+            tr.classList.add("is-active-row");
+        } else if (selectedSize === "all" && row && size === focusedSize) {
             tr.classList.add("is-active-row");
         }
 
-        const linMs = Number(row.linear.execution_time_ms);
-        const binMs = Number(row.binary.execution_time_ms);
-        const cmpRatio =
-            row.binary.comparisons > 0
-                ? `${(row.linear.comparisons / row.binary.comparisons).toFixed(1)}x fewer cmp`
-                : row.status;
+        if (row) {
+            const linMs = Number(row.linear.execution_time_ms);
+            const binMs = Number(row.binary.execution_time_ms);
+            const cmpLabel = getComparisonLabel(row);
 
-        tr.innerHTML = `
-            <td><strong>${formatNumber(row.size)}</strong></td>
-            <td>${row.scenario}</td>
-            <td>
-                ${formatMs(linMs)}
-                <span class="table-cell-sub">${formatNumber(row.linear.comparisons)} comparisons</span>
-            </td>
-            <td>
-                ${formatMs(binMs)}
-                <span class="table-cell-sub">${formatNumber(row.binary.comparisons)} comparisons</span>
-            </td>
-            <td>
-                <span class="status-pill is-done">${row.status || "Done"}</span>
-                <span class="table-cell-sub">${cmpRatio}</span>
-            </td>
-        `;
+            tr.innerHTML = `
+                <td><strong>${formatNumber(row.size)}</strong></td>
+                <td>${row.scenario}</td>
+                <td>
+                    ${formatMs(linMs)}
+                    <span class="table-cell-sub">${formatNumber(row.linear.comparisons)} comparisons</span>
+                </td>
+                <td>
+                    ${formatMs(binMs)}
+                    <span class="table-cell-sub">${formatNumber(row.binary.comparisons)} comparisons</span>
+                </td>
+                <td>
+                    <span class="status-pill is-done">${row.status || "Completed"}</span>
+                    <span class="table-cell-sub">${cmpLabel}</span>
+                </td>
+            `;
+        } else {
+            tr.innerHTML = `
+                <td>${formatNumber(size)}</td>
+                <td>—</td>
+                <td>—</td>
+                <td>—</td>
+                <td><span class="status-pill">Pending</span></td>
+            `;
+        }
 
         tr.addEventListener("click", () => {
-            selectActiveSize(row.size);
+            selectSizeOption(size);
         });
 
         benchmarkTbody.appendChild(tr);
     });
 }
 
-function renderBenchmarkChart(results, scenarioLabel) {
+function renderBenchmarkChart(scenarioKey) {
+    const completedRows = getCompletedRows(scenarioKey);
+    const profile = COMPLEXITY_PROFILES[scenarioKey] || COMPLEXITY_PROFILES.average;
+
+    if (completedRows.length === 0) {
+        chartGrid.hidden = false;
+        chartEmptyMessage.hidden = false;
+        chartXLabels.hidden = false;
+        chartCanvas.hidden = true;
+        chartCanvas.innerHTML = "";
+        chartSubtitle.textContent = "Running time berdasarkan ukuran input";
+        return;
+    }
+
     const colors = getLegendColors();
 
     chartGrid.hidden = true;
@@ -349,7 +429,7 @@ function renderBenchmarkChart(results, scenarioLabel) {
     chartXLabels.hidden = true;
     chartCanvas.hidden = false;
 
-    chartSubtitle.textContent = `Running time (${scenarioLabel}) berdasarkan ukuran input`;
+    chartSubtitle.textContent = `Running time (${profile.label}) · ${completedRows.length}/${BENCHMARK_SIZES.length} ukuran teruji`;
 
     const width = 620;
     const height = 250;
@@ -357,7 +437,7 @@ function renderBenchmarkChart(results, scenarioLabel) {
     const plotW = width - pad.left - pad.right;
     const plotH = height - pad.top - pad.bottom;
 
-    const allValues = results.flatMap((r) => [
+    const allValues = completedRows.flatMap((r) => [
         Number(r.linear.execution_time_ms) || 0,
         Number(r.binary.execution_time_ms) || 0
     ]);
@@ -365,9 +445,14 @@ function renderBenchmarkChart(results, scenarioLabel) {
     const rawMax = Math.max(...allValues, 0.001);
     const maxY = rawMax * 1.18;
 
-    const getX = (index) => {
-        if (results.length <= 1) return pad.left + plotW / 2;
-        return pad.left + (index / (results.length - 1)) * plotW;
+    const getXByIndex = (index) => {
+        if (BENCHMARK_SIZES.length <= 1) return pad.left + plotW / 2;
+        return pad.left + (index / (BENCHMARK_SIZES.length - 1)) * plotW;
+    };
+
+    const getXBySize = (size) => {
+        const idx = BENCHMARK_SIZES.indexOf(size);
+        return getXByIndex(idx >= 0 ? idx : 0);
     };
 
     const getY = (val) => pad.top + plotH - (val / maxY) * plotH;
@@ -390,14 +475,14 @@ function renderBenchmarkChart(results, scenarioLabel) {
         `;
     }
 
-    const linearPoints = results.map((r, i) => ({
-        x: getX(i),
+    const linearPoints = completedRows.map((r) => ({
+        x: getXBySize(r.size),
         y: getY(Number(r.linear.execution_time_ms) || 0),
         row: r
     }));
 
-    const binaryPoints = results.map((r, i) => ({
-        x: getX(i),
+    const binaryPoints = completedRows.map((r) => ({
+        x: getXBySize(r.size),
         y: getY(Number(r.binary.execution_time_ms) || 0),
         row: r
     }));
@@ -410,31 +495,49 @@ function renderBenchmarkChart(results, scenarioLabel) {
         return `M ${pts[0].x.toFixed(1)} ${baseY} ${linePart} L ${pts[pts.length - 1].x.toFixed(1)} ${baseY} Z`;
     };
 
-    const activeIdx = Math.max(
-        0,
-        results.findIndex((r) => r.size === selectedSize)
-    );
-    const activeX = getX(activeIdx);
+    const activeRow =
+        completedRows.find((r) => r.size === focusedSize) ||
+        completedRows[completedRows.length - 1];
 
-    const xLabelsSvg = results
-        .map((r, i) => {
-            const isSelected = r.size === selectedSize;
-            return `
-                <text x="${getX(i)}" y="${height - 8}" text-anchor="middle"
-                      fill="${isSelected ? "#ffffff" : "rgba(255,255,255,0.62)"}"
-                      font-weight="${isSelected ? "700" : "500"}"
-                      font-size="11" font-family="DM Sans, sans-serif">
-                    ${formatNumber(r.size)}
-                </text>
-            `;
-        })
-        .join("");
+    const activeX = getXBySize(activeRow.size);
 
-    const dotsSvg = results
+    const xLabelsSvg = BENCHMARK_SIZES.map((size, i) => {
+        const isTested = Boolean(benchmarkStore[scenarioKey][size]);
+        const isActive = size === activeRow.size;
+
+        let fill = "rgba(255,255,255,0.34)";
+        if (isActive) fill = "#ffffff";
+        else if (isTested) fill = "rgba(255,255,255,0.72)";
+
+        return `
+            <text x="${getXByIndex(i)}" y="${height - 8}" text-anchor="middle"
+                  fill="${fill}"
+                  font-weight="${isActive ? "700" : "500"}"
+                  font-size="11" font-family="DM Sans, sans-serif">
+                ${formatNumber(size)}
+            </text>
+        `;
+    }).join("");
+
+    const linesSvg =
+        completedRows.length >= 2
+            ? `
+                <path d="${toAreaPath(linearPoints)}" fill="url(#linearAreaGrad)" />
+                <path d="${toAreaPath(binaryPoints)}" fill="url(#binaryAreaGrad)" />
+                <polyline fill="none" stroke="${colors.linear}" stroke-width="2.5"
+                          stroke-linecap="round" stroke-linejoin="round"
+                          points="${toPolyline(linearPoints)}" />
+                <polyline fill="none" stroke="${colors.binary}" stroke-width="2.5"
+                          stroke-linecap="round" stroke-linejoin="round"
+                          points="${toPolyline(binaryPoints)}" />
+            `
+            : "";
+
+    const dotsSvg = completedRows
         .map((r, i) => {
             const lp = linearPoints[i];
             const bp = binaryPoints[i];
-            const isSelected = r.size === selectedSize;
+            const isSelected = r.size === activeRow.size;
             const radius = isSelected ? 6 : 4.5;
 
             return `
@@ -449,8 +552,6 @@ function renderBenchmarkChart(results, scenarioLabel) {
             `;
         })
         .join("");
-
-    const activeRow = results[activeIdx];
 
     chartCanvas.innerHTML = `
         <div class="chart-tooltip" id="chart-tooltip">
@@ -475,17 +576,7 @@ function renderBenchmarkChart(results, scenarioLabel) {
             <line x1="${activeX}" y1="${pad.top}" x2="${activeX}" y2="${pad.top + plotH}"
                   stroke="rgba(255,255,255,0.22)" stroke-width="1.5" stroke-dasharray="3 3" />
 
-            <path d="${toAreaPath(linearPoints)}" fill="url(#linearAreaGrad)" />
-            <path d="${toAreaPath(binaryPoints)}" fill="url(#binaryAreaGrad)" />
-
-            <polyline fill="none" stroke="${colors.linear}" stroke-width="2.5"
-                      stroke-linecap="round" stroke-linejoin="round"
-                      points="${toPolyline(linearPoints)}" />
-
-            <polyline fill="none" stroke="${colors.binary}" stroke-width="2.5"
-                      stroke-linecap="round" stroke-linejoin="round"
-                      points="${toPolyline(binaryPoints)}" />
-
+            ${linesSvg}
             ${dotsSvg}
             ${xLabelsSvg}
         </svg>
@@ -494,7 +585,7 @@ function renderBenchmarkChart(results, scenarioLabel) {
     chartCanvas.querySelectorAll(".chart-point").forEach((point) => {
         point.addEventListener("mouseenter", () => {
             const size = Number(point.dataset.size);
-            const row = results.find((r) => r.size === size);
+            const row = benchmarkStore[scenarioKey][size];
             const tooltip = document.getElementById("chart-tooltip");
             if (row && tooltip) {
                 tooltip.innerHTML = `
@@ -506,73 +597,106 @@ function renderBenchmarkChart(results, scenarioLabel) {
         });
 
         point.addEventListener("click", () => {
-            selectActiveSize(Number(point.dataset.size));
+            selectSizeOption(Number(point.dataset.size));
         });
     });
 }
 
-function selectActiveSize(size) {
-    selectedSize = size;
+function updateBenchmarkNote(scenarioKey, activeRow) {
+    const profile = COMPLEXITY_PROFILES[scenarioKey] || COMPLEXITY_PROFILES.average;
+    const completedCount = getCompletedRows(scenarioKey).length;
 
-    sizeChips.forEach((chip) => {
-        chip.classList.toggle("active", Number(chip.dataset.size) === size);
-    });
-
-    if (!latestBenchmarkData) {
+    if (selectedSize === "all") {
+        if (completedCount === BENCHMARK_SIZES.length && activeRow) {
+            benchmarkNote.textContent =
+                `Seluruh 6 ukuran (${profile.label}) selesai diuji. Klik baris tabel atau titik grafik untuk melihat detail tiap ukuran.`;
+        } else {
+            benchmarkNote.textContent =
+                `Mode All dipilih (${profile.label}, ${completedCount}/${BENCHMARK_SIZES.length} selesai). Klik Run benchmark untuk menguji semua ukuran sekaligus.`;
+        }
         return;
     }
 
-    const activeRow =
-        latestBenchmarkData.results.find((r) => r.size === size) ||
-        latestBenchmarkData.results[0];
-
-    renderBenchmarkTable(latestBenchmarkData.results);
-    renderBenchmarkChart(
-        latestBenchmarkData.results,
-        latestBenchmarkData.scenario_label
-    );
-    updateComplexityCard(latestBenchmarkData.scenario, activeRow);
-
     if (activeRow) {
         benchmarkNote.textContent =
-            `Fokus n = ${formatNumber(activeRow.size)} (${activeRow.scenario}) — ` +
+            `Hasil n = ${formatNumber(activeRow.size)} (${activeRow.scenario}) — ` +
             `Linear: ${formatMs(activeRow.linear.execution_time_ms)} (${formatNumber(activeRow.linear.comparisons)} cmp) | ` +
             `Binary: ${formatMs(activeRow.binary.execution_time_ms)} (${formatNumber(activeRow.binary.comparisons)} cmp).`;
+    } else {
+        benchmarkNote.textContent =
+            `Ukuran n = ${formatNumber(selectedSize)} (${profile.label}) masih Pending. Klik Run benchmark untuk menjalankan pengujian.`;
     }
+}
+
+function syncBenchmarkView() {
+    const scenarioKey = scenarioSelect.value;
+    const scenarioData = benchmarkStore[scenarioKey] || {};
+    const completedRows = getCompletedRows(scenarioKey);
+
+    let activeRow = null;
+    if (selectedSize === "all") {
+        activeRow =
+            scenarioData[focusedSize] ||
+            completedRows[completedRows.length - 1] ||
+            null;
+    } else {
+        activeRow = scenarioData[selectedSize] || null;
+    }
+
+    updateStatusBadge(scenarioKey);
+    renderBenchmarkTable(scenarioKey);
+    renderBenchmarkChart(scenarioKey);
+    updateComplexityCard(scenarioKey, activeRow);
+    updateBenchmarkNote(scenarioKey, activeRow);
+}
+
+function selectSizeOption(sizeValue) {
+    selectedSize = sizeValue === "all" ? "all" : Number(sizeValue);
+
+    if (selectedSize !== "all") {
+        focusedSize = selectedSize;
+    }
+
+    sizeChips.forEach((chip) => {
+        const chipVal = chip.dataset.size === "all" ? "all" : Number(chip.dataset.size);
+        chip.classList.toggle("active", chipVal === selectedSize);
+    });
+
+    syncBenchmarkView();
 }
 
 sizeChips.forEach((chip) => {
     chip.addEventListener("click", () => {
-        const size = Number(chip.dataset.size);
-        selectActiveSize(size);
+        selectSizeOption(chip.dataset.size);
     });
 });
 
 scenarioSelect.addEventListener("change", () => {
-    const scenarioKey = scenarioSelect.value;
-    const matchingRow =
-        latestBenchmarkData && latestBenchmarkData.scenario === scenarioKey
-            ? latestBenchmarkData.results.find((r) => r.size === selectedSize)
-            : null;
-
-    updateComplexityCard(scenarioKey, matchingRow);
+    syncBenchmarkView();
 });
 
 async function runBenchmark() {
-    const scenario = scenarioSelect.value;
+    const scenarioKey = scenarioSelect.value;
+    const scenarioText = scenarioSelect.options[scenarioSelect.selectedIndex].text;
+    const sizesToRun = selectedSize === "all" ? BENCHMARK_SIZES : [selectedSize];
 
     try {
         benchmarkButton.disabled = true;
+        scenarioSelect.disabled = true;
         benchmarkButton.textContent = "Running...";
         benchmarkStatusBadge.textContent = "RUNNING";
-        benchmarkNote.textContent = `Menjalankan benchmark (${scenarioSelect.options[scenarioSelect.selectedIndex].text}) untuk n = 100 s.d. 1,000...`;
+
+        benchmarkNote.textContent =
+            selectedSize === "all"
+                ? `Menjalankan benchmark (${scenarioText}) untuk semua ukuran (100 s.d. 1,000)...`
+                : `Menjalankan benchmark (${scenarioText}) untuk n = ${formatNumber(selectedSize)}...`;
 
         const response = await fetch("/api/benchmark", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-                scenario,
-                sizes: BENCHMARK_SIZES
+                scenario: scenarioKey,
+                sizes: sizesToRun
             })
         });
 
@@ -582,8 +706,11 @@ async function runBenchmark() {
             throw new Error(data.message || "Benchmark gagal dijalankan.");
         }
 
-        latestBenchmarkData = data;
-        benchmarkStatusBadge.textContent = "COMPLETED";
+        if (Array.isArray(data.results)) {
+            data.results.forEach((row) => {
+                benchmarkStore[scenarioKey][row.size] = row;
+            });
+        }
 
         if (data.dataset_size) {
             const heroCount = document.getElementById("hero-dataset-count");
@@ -592,19 +719,25 @@ async function runBenchmark() {
             }
         }
 
-        selectActiveSize(selectedSize);
+        focusedSize =
+            selectedSize === "all"
+                ? BENCHMARK_SIZES[BENCHMARK_SIZES.length - 1]
+                : selectedSize;
+
+        syncBenchmarkView();
     } catch (error) {
         benchmarkStatusBadge.textContent = "ERROR";
         benchmarkNote.textContent = `Gagal menjalankan benchmark: ${error.message}`;
     } finally {
         benchmarkButton.disabled = false;
+        scenarioSelect.disabled = false;
         benchmarkButton.textContent = "Run benchmark →";
     }
 }
 
 benchmarkButton.addEventListener("click", runBenchmark);
 
-updateComplexityCard(scenarioSelect.value, null);
+syncBenchmarkView();
 
 const navLinks = [...document.querySelectorAll(".nav-link")];
 

@@ -312,15 +312,121 @@ dapat dipertukarkan tanpa mengubah kode pemanggil.
 
 ## Hasil Pengujian dan Grafik Running Time
 
-(diisi setelah benchmark)
+### Metodologi
+- Pengujian dijalankan lewat halaman **Performance Lab** pada aplikasi.
+- Ukuran data (n): 100, 200, 400, 600, 800, dan 1.000 film, diambil dari
+  dataset 45.390 film.
+- Skenario: **best case**, **average case**, dan **worst case**.
+  - Linear Search: best = target di indeks pertama, average = target di
+    tengah data, worst = target di posisi terakhir.
+  - Binary Search: best = target tepat di titik tengah, worst = target di
+    ujung ruang pencarian.
+- Waktu diukur dengan `chrono::high_resolution_clock`, comparisons dihitung
+  dengan counter `comparisons`.
+- Waktu Binary Search mencakup proses Merge Sort karena `mergeSort` dipanggil
+  di dalam `BinarySearch::search`.
+
+### Hasil Best Case
+| n | Linear (ms) | Linear cmp | Binary (ms) | Binary cmp |
+|---|-------------|-----------|-------------|-----------|
+| 100 | 0.0000 | 1 | 1.0413 | 1 |
+| 200 | 0.0000 | 1 | 3.1243 | 1 |
+| 400 | 0.0000 | 1 | 5.2070 | 1 |
+| 600 | 0.0000 | 1 | 9.3723 | 1 |
+| 800 | 0.0000 | 1 | 13.5386 | 1 |
+| 1.000 | 0.0000 | 1 | 15.6189 | 1 |
+
+![Best Case](screenshots/05-benchmark-best.png)
+
+### Hasil Average Case
+| n | Linear (ms) | Linear cmp | Binary (ms) | Binary cmp |
+|---|-------------|-----------|-------------|-----------|
+| 100 | 0.0000 | 51 | 0.7810 | 5 |
+| 200 | 0.0000 | 101 | 5.0797 | 7 |
+| 400 | 0.7811 | 201 | 10.8164 | 8 |
+| 600 | 0.0526 | 301 | 10.9299 | 8 |
+| 800 | 0.0000 | 401 | 12.4212 | 9 |
+| 1.000 | 0.0000 | 501 | 22.5072 | 9 |
+
+![Average Case](screenshots/06-benchmark-average.png)
+
+### Hasil Worst Case
+| n | Linear (ms) | Linear cmp | Binary (ms) | Binary cmp |
+|---|-------------|-----------|-------------|-----------|
+| 100 | 0.9428 | 100 | 1.1043 | 6 |
+| 200 | 0.0000 | 200 | 3.3221 | 7 |
+| 400 | 0.0000 | 400 | 7.0199 | 8 |
+| 600 | 0.0000 | 600 | 11.0217 | 9 |
+| 800 | 0.3324 | 800 | 12.6670 | 10 |
+| 1.000 | 1.0438 | 1.000 | 14.4066 | 10 |
+
+![Worst Case](screenshots/07-benchmark-worst.png)
+
+### Keterbatasan Pengukuran Waktu
+Nilai waktu pada Linear Search banyak yang tercatat 0,0000 ms. Hal ini
+bukan berarti pencarian berlangsung nol detik, melainkan durasinya lebih
+kecil dari resolusi timer sistem (sekitar 1 ms pada lingkungan pengujian
+Windows/MinGW). Karena itu, **jumlah perbandingan (`comparisons`) dijadikan
+metrik utama** untuk membandingkan pertumbuhan kedua algoritma, sedangkan
+waktu eksekusi dipakai sebagai data pendukung.
 
 ## Tabel Kompleksitas
 
-(diisi setelah benchmark)
+| Algoritma | Best case | Average case | Worst case | Ruang |
+|-----------|-----------|--------------|------------|-------|
+| Linear Search (iteratif) | O(1) | O(n) | O(n) | O(1) |
+| Binary Search (rekursif), tahap pencarian saja | O(1) | O(log n) | O(log n) | O(log n) |
+| Merge Sort | O(n log n) | O(n log n) | O(n log n) | O(n) |
+| Binary Search pada aplikasi ini (sort + cari) | O(n log n) | O(n log n) | O(n log n) | O(n) |
+
+Kecocokan dengan hasil pengujian (comparisons):
+- Linear average: 51, 101, 201, 301, 401, 501 untuk n = 100 sampai 1.000,
+  yaitu sekitar n/2, sesuai O(n). Worst case tepat n.
+- Binary: hanya 5 sampai 10 perbandingan untuk n sampai 1.000, tumbuh
+  lambat sesuai O(log n).
 
 ## Analisis Perbandingan
 
-(diisi setelah benchmark)
+**1. Jumlah perbandingan.** Linear Search tumbuh linear terhadap n
+(1.000 perbandingan pada worst case n = 1.000), sedangkan Binary Search
+hanya 10 perbandingan. Pada worst case n = 1.000, Binary Search 100x lebih
+sedikit perbandingan. Selisihnya makin besar seiring n bertambah, sesuai
+teori O(n) vs O(log n). Untuk 45.390 film, Binary Search hanya butuh
+sekitar 16 perbandingan.
+
+**2. Waktu eksekusi.** Kebalikan dari jumlah perbandingan, waktu total
+Binary Search justru lebih besar (sekitar 1 sampai 22 ms) dibandingkan
+Linear Search (sebagian besar di bawah resolusi timer). Penyebabnya,
+`BinarySearch::search` memanggil Merge Sort O(n log n) pada setiap
+pencarian, sehingga waktunya didominasi proses pengurutan, bukan
+pencariannya. Selain itu, tiap perbandingan membuat string baru lewat
+`normalizeTitle`, yang menambah faktor konstanta.
+
+**3. Pengaruh kondisi data.** Best case Linear Search (1 perbandingan)
+sama dengan Binary Search, tetapi pada worst case Linear Search harus
+memeriksa seluruh data. Binary Search stabil di O(log n) pada tahap
+pencarian, namun mensyaratkan data terurut.
+
+**4. Kesesuaian teori dan hasil.** Jumlah perbandingan cocok dengan teori.
+Waktu eksekusi Binary Search tumbuh mengikuti biaya sorting O(n log n),
+bukan O(log n), karena sorting ikut terukur.
+
+### Mini ADR: Kapan Memakai Algoritma Mana
+
+- **Konteks:** pencarian film berdasarkan title pada katalog 45.390 data.
+- **Keputusan:**
+  - Pakai **Linear Search** jika pencarian jarang atau katalog sering
+    berubah, karena tidak butuh pengurutan dan implementasinya sederhana.
+  - Pakai **Binary Search** jika katalog relatif statis dan dicari berulang
+    kali, dengan syarat data diurutkan **sekali** saat dimuat, bukan pada
+    setiap pencarian.
+- **Konsekuensi:** implementasi saat ini mengurutkan data di setiap
+  pencarian sehingga Binary Search belum menunjukkan keunggulan waktu.
+  Perbaikan: pindahkan `mergeSort` ke tahap load data, sehingga biaya
+  sorting hanya dibayar satu kali.
+- **Kapan Binary Search cukup:** ketika jumlah pencarian cukup banyak
+  sehingga biaya sorting O(n log n) terbagi ke banyak pencarian yang
+  masing-masing hanya O(log n).
 
 ## Referensi
 

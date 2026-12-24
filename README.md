@@ -18,9 +18,9 @@ Pada aplikasi streaming film, pengguna perlu memastikan apakah sebuah film terse
 > "Sebagai pengguna aplikasi streaming, saya ingin mencari film berdasarkan `title` dari 45.000 film, sehingga saya bisa memastikan film yang dicari tersedia di katalog."
 
 ### Dataset
-Aplikasi menggunakan **The Movies Dataset** dari Kaggle (`https://www.kaggle.com/datasets/rounakbanik/the-movies-dataset`), yang memuat metadata puluhan ribu film (45.390 entri film yang berhasil dimuat dari `movies_metadata.csv`). Kolom yang digunakan meliputi:
+Aplikasi menggunakan **The Movies Dataset** dari Kaggle (`https://www.kaggle.com/datasets/rounakbanik/the-movies-dataset`), yang memuat metadata puluhan ribu film (45.390 entri film yang berhasil dimuat dari `movies_metadata.csv`). Kolom yang diparsing dan digunakan meliputi:
 - `title` sebagai kunci pencarian utama (*search key*).
-- Kolom pendukung yang relevan seperti `genres` dan `popularity`.
+- Kolom pendukung yang ditampilkan di antarmuka web: `id` (identitas film), `genres` (daftar genre), `popularity` (skor popularitas), `release_date` (tanggal/tahun rilis), dan `poster_path` (poster film).
 
 ### Fitur Aplikasi
 - Pencarian film berdasarkan `title` secara *case-insensitive*.
@@ -274,7 +274,7 @@ Menampilkan antarmuka utama **CineFind** yang memuat kolom pencarian judul film 
 ### 5.2. Pencarian dengan Linear Search
 ![Linear Search](screenshots/02-linear-search.png)
 
-Menampilkan hasil pencarian film menggunakan **Linear Search (Iteratif)** beserta informasi film yang ditemukan, jumlah perbandingan (`comparisons`) yang ditempuh secara sekuensial, dan waktu eksekusi pencarian.
+Menampilkan hasil pencarian film menggunakan **Linear Search (Iteratif)** beserta detail film yang ditemukan (judul, poster, tahun rilis, genre, popularitas, dan ID film), jumlah perbandingan (`comparisons`) yang ditempuh secara sekuensial, serta waktu eksekusi pencarian.
 
 ### 5.3. Pencarian dengan Binary Search
 ![Binary Search](screenshots/03-binary-search.png)

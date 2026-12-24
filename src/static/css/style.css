@@ -786,6 +786,37 @@ kbd {
     background: rgba(214,173,98,.09);
 }
 
+.custom-size-input {
+    width: 100px;
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid #39363a;
+    border-radius: 4px;
+    outline: none;
+    color: var(--text);
+    background: #101115;
+    font: inherit;
+    font-size: 9px;
+    transition: .2s;
+}
+
+.custom-size-input:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 2px rgba(214,173,98,.09);
+}
+
+.custom-size-input::placeholder {
+    color: var(--subtle);
+}
+
+.size-limit-note {
+    display: block;
+    margin-top: 6px;
+    color: var(--subtle);
+    font-size: 8px;
+    line-height: 1.4;
+}
+
 .secondary-button {
     min-width: 130px;
     height: 36px;

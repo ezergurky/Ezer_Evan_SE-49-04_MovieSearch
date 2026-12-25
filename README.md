@@ -288,4 +288,117 @@ Menampilkan hasil pencarian film menggunakan **Binary Search (Rekursif)**. Jumla
 ### 5.4. Film Tidak Ditemukan
 ![Tidak Ditemukan](screenshots/04-tidak-ditemukan.png)
 
-Menampilkan kondisi ketika judul film yang dicari tidak tersedia di katalog (*worst case*). Aplikasi menampilkan pesan bahwa film tidak ditemukan
+Menampilkan kondisi ketika judul film yang dicari tidak tersedia di katalog (*worst case*). Aplikasi menampilkan pesan bahwa film tidak ditemukan beserta total perbandingan hingga pencarian berakhir.
+
+---
+
+## 6. Hasil Pengujian dan Grafik Running Time
+
+### Metodologi & Alasan Pemilihan Skenario
+- Pengujian dijalankan melalui halaman **Performance Lab** pada 6 variasi ukuran data: **n = 100, 200, 400, 600, 800, dan 1.000 film**, yang diambil dari dataset 45.390 film.
+- Waktu eksekusi diukur dengan `std::chrono::high_resolution_clock` (dalam milidetik) dan jumlah perbandingan dihitung dengan counter `comparisons`.
+- Waktu Binary Search mencakup proses Merge Sort karena `mergeSort()` dipanggil di dalam `BinarySearch::search()`.
+- **Definisi & Alasan Pemilihan Skenario:**
+  - **Best Case:**
+    - *Linear Search:* target di **indeks pertama (`0`)** karena langsung ditemukan pada perbandingan pertama (`O(1)`).
+    - *Binary Search:* target tepat di **titik tengah (`middle`) pada pengecekan pertama** setelah data terurut, sehingga langsung cocok pada pemanggilan rekursif pertama (`O(1)` pada tahap pencarian).
+  - **Average Case:**
+    - *Linear Search:* target di **posisi tengah data** (`≈ n/2`), mewakili rata-rata jumlah perbandingan teoretis ketika posisi target tersebar merata.
+    - *Binary Search:* target pada **posisi non-tengah yang tipikal** di dalam ruang pencarian, mewakili kedalaman rekursi rata-rata pada kelas `O(log n)`.
+  - **Worst Case:**
+    - *Linear Search:* target di **posisi terakhir (`n - 1`)** (atau tidak ada), memaksa algoritma memeriksa seluruh `n` elemen (`O(n)`).
+    - *Binary Search:* target di **ujung ruang pencarian / kedalaman daun rekursi terdalam** (atau tidak ada), memaksa pembelahan penuh hingga `⌊log₂ n⌋ + 1` langkah (`O(log n)`).
+
+### 6.1. Hasil Best Case
+
+| n | Linear (ms) | Linear cmp | Binary (ms) | Binary cmp |
+|---|-------------|------------|-------------|------------|
+| 100 | 0.0000 | 1 | 1.0413 | 1 |
+| 200 | 0.0000 | 1 | 3.1243 | 1 |
+| 400 | 0.0000 | 1 | 5.2070 | 1 |
+| 600 | 0.0000 | 1 | 9.3723 | 1 |
+| 800 | 0.0000 | 1 | 13.5386 | 1 |
+| 1.000 | 0.0000 | 1 | 15.6189 | 1 |
+
+![Best Case](screenshots/05-benchmark-best.png)
+
+### 6.2. Hasil Average Case
+
+| n | Linear (ms) | Linear cmp | Binary (ms) | Binary cmp |
+|---|-------------|------------|-------------|------------|
+| 100 | 0.0000 | 51 | 0.7810 | 5 |
+| 200 | 0.0000 | 101 | 5.0797 | 7 |
+| 400 | 0.7811 | 201 | 10.8164 | 8 |
+| 600 | 0.0526 | 301 | 10.9299 | 8 |
+| 800 | 0.0000 | 401 | 12.4212 | 9 |
+| 1.000 | 0.0000 | 501 | 22.5072 | 9 |
+
+![Average Case](screenshots/06-benchmark-average.png)
+
+### 6.3. Hasil Worst Case
+
+| n | Linear (ms) | Linear cmp | Binary (ms) | Binary cmp |
+|---|-------------|------------|-------------|------------|
+| 100 | 0.9428 | 100 | 1.1043 | 6 |
+| 200 | 0.0000 | 200 | 3.3221 | 7 |
+| 400 | 0.0000 | 400 | 7.0199 | 8 |
+| 600 | 0.0000 | 600 | 11.0217 | 9 |
+| 800 | 0.3324 | 800 | 12.6670 | 10 |
+| 1.000 | 1.0438 | 1.000 | 14.4066 | 10 |
+
+![Worst Case](screenshots/07-benchmark-worst.png)
+
+### Keterbatasan Pengukuran Waktu
+Nilai waktu pada Linear Search banyak yang tercatat `0.0000 ms`. Hal ini bukan berarti pencarian berlangsung nol detik, melainkan durasi eksekusinya lebih kecil dari resolusi timer sistem (sekitar ~1 ms pada lingkungan pengujian Windows/MinGW). Oleh karena itu, **jumlah perbandingan (`comparisons`) dijadikan metrik utama** untuk membandingkan pertumbuhan kedua algoritma secara akurat, sedangkan **waktu eksekusi (ms)** dipakai untuk menunjukkan dampak nyata *overhead* pengurutan (*sorting*) dan alokasi string.
+
+---
+
+## 7. Tabel Rangkuman Kelas Kompleksitas
+
+| Algoritma | Best Case | Average Case | Worst Case | Space Complexity |
+|-----------|-----------|--------------|------------|------------------|
+| **Linear Search (Iteratif)** | `O(1)` | `O(n)` | `O(n)` | `O(1)` |
+| **Binary Search (Rekursif)** *(tahap pencarian saja)* | `O(1)` | `O(log n)` | `O(log n)` | `O(log n)` |
+| **Merge Sort (Manual)** | `O(n log n)` | `O(n log n)` | `O(n log n)` | `O(n)` |
+| **Binary Search pada aplikasi ini** *(Sort + Cari)* | `O(n log n)` | `O(n log n)` | `O(n log n)` | `O(n)` |
+
+---
+
+## 8. Analisis Perbandingan & Kesesuaian Hasil Empiris dengan Teori
+
+1. **Jumlah Perbandingan (`O(n)` vs `O(log n)`):**
+   - Pada *average case*, Linear Search mencatat `51, 101, 201, 301, 401, 501` perbandingan untuk `n = 100` hingga `1.000` (mengikuti pola `n/2 + 1` ∈ `O(n)`), dan pada *worst case* tepat sebesar `n` (`1.000` perbandingan untuk `n = 1.000`).
+   - Sebaliknya, Binary Search hanya memerlukan `5` sampai `10` perbandingan untuk `n = 100` hingga `1.000` (tumbuh lambat sesuai `O(log n)`). Pada *worst case* `n = 1.000`, Binary Search melakukan **100× lebih sedikit perbandingan** daripada Linear Search. Untuk keseluruhan katalog 45.390 film, Binary Search hanya membutuhkan sekitar 16 perbandingan.
+
+2. **Waktu Eksekusi Riil (Pengaruh Biaya Sorting):**
+   - Berkebalikan dengan jumlah perbandingan, waktu total Binary Search (`0,78–22,51 ms`) justru lebih besar dibandingkan Linear Search (`0,00–1,04 ms`) dan terus meningkat seiring bertambahnya `n`, bahkan pada *best case* (`1,04 ms` ke `15,62 ms` meski `comparisons = 1`).
+   - Hal ini **tetap konsisten dengan teori**: karena `BinarySearch::search()` memanggil Merge Sort `O(n log n)` pada setiap pencarian, waktu eksekusi total didominasi oleh proses pengurutan, bukan pencariannya. Selain itu, setiap perbandingan membuat string baru lewat `normalizeTitle` yang menambah faktor konstanta.
+
+3. **Pengaruh Kondisi Data:**
+   - Pada *best case*, Linear Search (1 perbandingan) menyamai tahap pencarian Binary Search tanpa perlu pengurutan. Namun pada *worst case*, Linear Search harus memeriksa seluruh data, sedangkan tahap pencarian Binary Search tetap stabil di `O(log n)` selama prasyarat data terurut terpenuhi.
+
+### Mini ADR (Architecture Decision Record): Pemilihan Algoritma Pencarian
+
+- **Konteks:** Pencarian film berdasarkan `title` pada katalog 45.390 data. Linear Search berbiaya `O(n)` per pencarian tanpa *preprocessing*, sedangkan Binary Search berbiaya `O(log n)` per pencarian tetapi mensyaratkan data terurut dengan biaya *sorting* awal `O(n log n)`.
+- **Keputusan:**
+  - **Linear Search cukup dipakai** jika pencarian jarang dilakukan, dataset kecil, atau katalog sering berubah (*write-heavy*: sering tambah/hapus film) sehingga biaya pengurutan ulang tidak sebanding dengan penghematan waktu pencarian.
+  - **Binary Search lebih unggul** jika katalog relatif statis (*read-heavy*) dan dicari berulang kali, **dengan syarat data diurutkan sekali di awal saat dimuat (*pre-sorting*)**, bukan pada setiap pemanggilan pencarian.
+- **Analisis Titik Impas (*Break-Even*) dengan Biaya Sorting:**
+  Untuk `k` kali pencarian pada `n` data:
+  - Total biaya Linear Search: `O(k · n)`
+  - Total biaya Binary Search + 1× Merge Sort di awal: `O(n log n + k log n)`
+
+  Binary Search mulai mengalahkan Linear Search ketika biaya pengurutan di awal terbayar oleh jumlah pencarian (`k · n > n log n + k log n`, atau secara asimtotik saat `k > log₂ n`). Pada `n = 45.390` film (`log₂ 45.390 ≈ 16`), **jika dilakukan lebih dari ~16 kali pencarian pada data yang sudah diurutkan sekali di awal**, Binary Search menjadi jauh lebih efisien secara total dibandingkan Linear Search.
+- **Konsekuensi & Rekomendasi Perbaikan:**
+  Implementasi saat ini memanggil `mergeSort` di dalam setiap `BinarySearch::search()` untuk menjamin prasyarat data terurut pada Strategy Pattern, sehingga keunggulan waktu `O(log n)` belum tampak pada benchmark waktu riil. Perbaikan arsitektur yang disarankan adalah memindahkan `mergeSort` ke tahap pemuatan data (*load data*) atau menyimpan salinan terurut sehingga biaya `O(n log n)` hanya dibayar satu kali.
+
+---
+
+## 9. Referensi
+
+1. Banik, R. (2017). *The Movies Dataset*. Kaggle. https://www.kaggle.com/datasets/rounakbanik/the-movies-dataset
+2. Cormen, T. H., Leiserson, C. E., Rivest, R. L., & Stein, C. (2022). *Introduction to Algorithms* (4th ed.). MIT Press.
+3. Levitin, A. (2012). *Introduction to the Design and Analysis of Algorithms* (3rd ed.). Pearson.
+4. Gamma, E., Helm, R., Johnson, R., & Vlissides, J. (1994). *Design Patterns: Elements of Reusable Object-Oriented Software*. Addison-Wesley.
+5. cppreference.com. *std::chrono::high_resolution_clock*. https://en.cppreference.com/w/cpp/chrono/high_resolution_clock
+6. Materi perkuliahan Analisis Kompleksitas Algoritma, Program Studi S1 Rekayasa Perangkat Lunak, Telkom University.
